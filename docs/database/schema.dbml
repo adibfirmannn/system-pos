@@ -9,7 +9,7 @@ Project system_pos {
 Table appointments {
   id uuid [pk, default: `gen_random_uuid()`]
   customer_id uuid [not null, ref: > customers.id]
-  therapist_id uuid [not null, ref: > therapists.id]
+  barber_id uuid [not null, ref: > barbers.id]
   service_id uuid [not null, ref: > services.id]
   appointment_ts timestamptz [not null]
   status "varchar(30)" [not null, default: `'Scheduled'::character varying`]
@@ -133,11 +133,18 @@ Table telemetry_logs {
   metadata jsonb
 }
 
-Table therapists {
+Table barbers {
+  // Kapster. Dulu bernama therapists (rename di migration 20261223000003).
   id uuid [pk, default: `gen_random_uuid()`]
   nama "varchar(150)" [not null]
   is_active bool [not null, default: `true`]
   created_at timestamptz [not null, default: `now()`]
+  commission_rate "numeric(5,2)" [not null, default: 0, note: 'Persen komisi kapster']
+
+  Note: '''
+  Check constraints:
+  - chk_barbers_commission_rate: CHECK (((commission_rate >= (0)::numeric) AND (commission_rate <= (100)::numeric)))
+  '''
 }
 
 Table transaction_items {
@@ -147,14 +154,20 @@ Table transaction_items {
   price_at_sale "numeric(12,2)" [not null]
   quantity integer [not null, default: 1]
   created_at timestamptz [not null, default: `now()`]
+  barber_id uuid [ref: > barbers.id, note: 'Kapster yang mengerjakan; null untuk transaksi lama']
+  commission_rate "numeric(5,2)" [not null, default: 0, note: 'Snapshot tarif kapster (trigger)']
+  commission_amount "numeric(12,2)" [not null, default: 0, note: 'harga_jual x quantity x rate / 100 (trigger)']
 
   indexes {
-    (transaction_id, service_id) [unique, name: 'uq_transaction_items_tx_service']
+    (transaction_id, service_id, barber_id) [unique, name: 'uq_transaction_items_tx_service_barber', note: 'NULLS NOT DISTINCT']
+    barber_id [name: 'idx_transaction_items_barber_id']
   }
 
   Note: '''
   Check constraints:
   - chk_transaction_items_quantity: CHECK ((quantity > 0))
+  Trigger: trg_calculate_item_commission (BEFORE INSERT OR UPDATE) -> fn_calculate_item_commission()
+  RPC laporan: get_barber_commission_report(p_start, p_end)
   '''
 }
 
@@ -210,7 +223,7 @@ Table users {
 // Aturan ON DELETE untuk foreign key
 // customers.discount_id -> discounts.id: set null
 // appointments.customer_id -> customers.id: restrict
-// appointments.therapist_id -> therapists.id: restrict
+// appointments.barber_id -> barbers.id: restrict
 // appointments.service_id -> services.id: restrict
 // cash_shifts.cashier_id -> users.id: restrict
 // transactions.customer_id -> customers.id: restrict

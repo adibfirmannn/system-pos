@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import BarberCommissionReport from './BarberCommissionReport';
 import { 
   TrendingUp, 
   TrendingDown,
@@ -27,7 +28,7 @@ import {
 import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
 
 interface DashboardViewProps {
-  userRole: 'Owner/Manager' | 'Kasir/Front Desk' | 'Terapis';
+  userRole: 'Owner/Manager' | 'Kasir/Front Desk' | 'Kapster';
   syncStatus?: 'HEALTHY' | 'WARNING' | 'CRITICAL';
   queueCount?: number;
   totalSalesToday?: number;
@@ -865,6 +866,9 @@ export default function DashboardView({
           </p>
         </div>
       )}
+
+      {/* ────────────────── 2b. KOMISI KAPSTER (G-03) ────────────────── */}
+      {userRole === 'Owner/Manager' && <BarberCommissionReport isOnline={isOnline} />}
 
       {/* ────────────────── 3. APPOINTMENTS + QUEUE HEALTH + SHIFT OPERATION ────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

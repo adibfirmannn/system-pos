@@ -1,17 +1,19 @@
 // =========================================================================
 // src/types.ts
 // FSRMS v2.0 — Type Definitions
-// Updated: 2026-05-26 | Fix: Audit 2.1a — Therapist decoupled from users auth
+// Updated: 2026-05-26 | Fix: Audit 2.1a — Barber decoupled from users auth
 // =========================================================================
 
 // -------------------------------------------------------------------------
-// Therapist — standalone scheduling entity, NOT a system auth user
-// Sourced from: therapists table (id, nama, is_active)
+// Barber (Kapster) — daftar pekerja tanpa akun login
+// Sourced from: barbers table (id, nama, is_active, commission_rate)
 // -------------------------------------------------------------------------
-export interface Therapist {
+export interface Barber {
   id: string;
   nama: string;
   is_active: boolean;
+  /** Persen komisi kapster (0-100). Di-snapshot ke transaction_items oleh trigger server. */
+  commission_rate?: number;
   created_at?: string;
 }
 
@@ -65,18 +67,18 @@ export interface Customer {
 
 // -------------------------------------------------------------------------
 // Appointment — scheduling record
-// BREAKING CHANGE: therapist is now Therapist object (was hardcoded string union)
-// therapist_id → references therapists.id, NOT users.id
+// BREAKING CHANGE: barber is now Barber object (was hardcoded string union)
+// barber_id → references barbers.id, NOT users.id
 // -------------------------------------------------------------------------
 export interface Appointment {
   id: string;
   customer_id?: string;
   patientName: string;           // display name (from customers.nama_lengkap)
-  therapist_id: string;          // FK → therapists.id
-  therapistName: string;         // derived from therapists.nama (for display)
-  /** @deprecated Use therapistName instead. Kept for backward compat during migration. */
-  therapist?: string;
-  therapistTitle?: string;
+  barber_id: string;          // FK → barbers.id
+  barberName: string;         // derived from barbers.nama (for display)
+  /** @deprecated Use barberName instead. Kept for backward compat during migration. */
+  barber?: string;
+  barberTitle?: string;
   service_id: string;            // FK → services.id (audit fix — service_id is mandatory)
   label: string;                 // display: treatment name
   startTime: string;             // HH:MM format
@@ -96,6 +98,8 @@ export interface Appointment {
 export interface CartItem {
   treatment: Treatment;
   quantity: number;
+  /** Kapster yang mengerjakan layanan ini. null = belum dipilih (checkout diblokir). */
+  barberId: string | null;
 }
 
 // -------------------------------------------------------------------------
@@ -134,6 +138,7 @@ export interface OfflineTransactionItem {
   service_id: string;
   price_at_sale: number;
   quantity: number;
+  barber_id: string | null;
 }
 
 // -------------------------------------------------------------------------

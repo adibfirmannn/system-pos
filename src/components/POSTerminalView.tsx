@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Banknote, AlertCircle, Sparkles } from 'lucide-react';
-import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction } from '../types';
+import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Barber } from '../types';
+import { addCartLine, removeCartLine, setCartLineBarber, countLinesWithoutBarber } from '../utils/cartLines';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
@@ -24,6 +25,7 @@ interface POSTerminalViewProps {
     customerId: string;
     treatmentId: string;
     appointmentId: string;
+    barberId: string | null;
   } | null;
   onClearPreFilledCart?: () => void;
   discounts: Discount[];
@@ -37,6 +39,8 @@ interface POSTerminalViewProps {
   isMobile?: boolean;
   // Ringkasan shift dari App (modal awal + tunai shift ini, online & offline)
   shiftSummary?: { id?: string; expectedCash: number };
+  // Kapster aktif untuk dipilih per item layanan
+  barbers?: Barber[];
 }
 
 const MEANINGLESS_INPUTS = ['', '.', '-', 'test', 'xxx', 'asdf', '0', '00', 'n/a'];
@@ -61,6 +65,7 @@ export default function POSTerminalView({
   offlineQueue = [],
   isMobile = false,
   shiftSummary,
+  barbers = [],
 }: POSTerminalViewProps) {
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
@@ -87,11 +92,16 @@ export default function POSTerminalView({
       const backup = sessionStorage.getItem('fsrms_emergency_cart_backup');
       if (backup) {
         const parsed = JSON.parse(backup);
-        if (parsed.cart && parsed.cart.length > 0) return parsed.cart;
+        if (parsed.cart && parsed.cart.length > 0) {
+          return parsed.cart.map((item: CartItem) => ({ ...item, barberId: item.barberId ?? null }));
+        }
       }
     } catch (e) { }
     return [];
   });
+
+  // Kapster terakhir yang dipilih kasir — dipakai otomatis untuk layanan berikutnya.
+  const [defaultBarberId, setDefaultBarberId] = useState<string | null>(null);
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(() => {
     try {
@@ -296,7 +306,8 @@ export default function POSTerminalView({
     if (preFilledCart) {
       const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
       if (treatment) {
-        setCart([{ treatment, quantity: 1 }]);
+        setCart([{ treatment, quantity: 1, barberId: preFilledCart.barberId ?? null }]);
+        if (preFilledCart.barberId) setDefaultBarberId(preFilledCart.barberId);
         setSelectedCustomerId(preFilledCart.customerId);
         setActiveAppointmentId(preFilledCart.appointmentId);
       }
@@ -379,32 +390,24 @@ export default function POSTerminalView({
     ? shiftSummary.expectedCash
     : Number(activeShift?.starting_cash) || 0;
 
-  const isCheckoutDisabled = cart.length === 0 || !isOfflineVerificationSatisfied || hasPendingClose || isCheckingOut;
+  // Setiap layanan wajib punya kapster (G-03) agar komisi bisa dihitung.
+  const linesWithoutBarber = countLinesWithoutBarber(cart);
+  const isCheckoutDisabled = cart.length === 0 || linesWithoutBarber > 0 || !isOfflineVerificationSatisfied || hasPendingClose || isCheckingOut;
 
-  // Cart operations
+  // Cart operations — satu baris per (layanan, kapster)
   const addToCart = (treatment: Treatment) => {
     if (!treatment.availableOffline) return;
-    setCart((prev) => {
-      const existing = prev.find((item) => item.treatment.id === treatment.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.treatment.id === treatment.id ? { ...item, quantity: item.quantity + 1 } : item
-        );
-      }
-      return [...prev, { treatment, quantity: 1 }];
-    });
+    const barberId = defaultBarberId && barbers.some((b) => b.id === defaultBarberId) ? defaultBarberId : null;
+    setCart((prev) => addCartLine(prev, treatment, barberId));
   };
 
-  const removeFromCart = (treatmentId: string) => {
-    setCart((prev) => {
-      const existing = prev.find((item) => item.treatment.id === treatmentId);
-      if (existing && existing.quantity > 1) {
-        return prev.map((item) =>
-          item.treatment.id === treatmentId ? { ...item, quantity: item.quantity - 1 } : item
-        );
-      }
-      return prev.filter((item) => item.treatment.id !== treatmentId);
-    });
+  const removeFromCart = (lineKey: string) => {
+    setCart((prev) => removeCartLine(prev, lineKey));
+  };
+
+  const setLineBarber = (lineKey: string, barberId: string | null) => {
+    setCart((prev) => setCartLineBarber(prev, lineKey, barberId));
+    if (barberId) setDefaultBarberId(barberId);
   };
 
   // Totals calculations
@@ -483,6 +486,7 @@ export default function POSTerminalView({
       nama_layanan: item.treatment.nama_layanan,
       harga_jual: item.treatment.harga_jual,
       quantity: item.quantity,
+      barber_id: item.barberId,
     }));
 
     const finalCustomerId = CHECKOUT_V2_ENABLED ? null : selectedCustomerId;
@@ -511,7 +515,8 @@ export default function POSTerminalView({
       items: cartItems.map(item => ({
         service_id: item.service_id,
         price_at_sale: item.harga_jual,
-        quantity: item.quantity
+        quantity: item.quantity,
+        barber_id: item.barber_id
       }))
     };
 
@@ -549,7 +554,8 @@ export default function POSTerminalView({
           transaction_id: tx.id,
           service_id: item.service_id,
           price_at_sale: item.price_at_sale,
-          quantity: item.quantity
+          quantity: item.quantity,
+          barber_id: item.barber_id
         }));
 
         const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
@@ -714,6 +720,8 @@ export default function POSTerminalView({
   const handleCloseReceipt = () => {
     setIsCheckoutSuccessOpen(false);
     setCart([]);
+    // Pelanggan berikutnya wajib pilih kapster lagi — cegah komisi salah orang
+    setDefaultBarberId(null);
     setSenderName('');
     setCompressedImageMeta(null);
     setActiveAppointmentId(undefined);
@@ -909,6 +917,9 @@ export default function POSTerminalView({
           <CartPanel
             cart={cart}
             removeFromCart={removeFromCart}
+            barbers={barbers}
+            setLineBarber={setLineBarber}
+            linesWithoutBarber={linesWithoutBarber}
             subtotal={subtotal}
             discountAmount={discountAmount}
             activeDiscount={activeDiscount}
@@ -956,6 +967,9 @@ export default function POSTerminalView({
                 <CartPanel
                   cart={cart}
                   removeFromCart={removeFromCart}
+                  barbers={barbers}
+                  setLineBarber={setLineBarber}
+                  linesWithoutBarber={linesWithoutBarber}
                   subtotal={subtotal}
                   discountAmount={discountAmount}
                   activeDiscount={activeDiscount}
@@ -1007,6 +1021,7 @@ export default function POSTerminalView({
 
       {/* Receipt success & thermal printer preview Modal */}
       <ReceiptModal
+        barbers={barbers}
         isOpen={isCheckoutSuccessOpen}
         onClose={handleCloseReceipt}
         activeShift={activeShift}

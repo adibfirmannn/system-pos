@@ -1,11 +1,15 @@
 import React from 'react';
-import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Loader2 } from 'lucide-react';
-import { CartItem, Customer, Discount } from '../../types';
+import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Loader2, UserRound } from 'lucide-react';
+import { CartItem, Customer, Discount, Barber } from '../../types';
+import { cartLineKey } from '../../utils/cartLines';
 import PaymentSelector from './PaymentSelector';
 
 interface CartPanelProps {
   cart: CartItem[];
-  removeFromCart: (treatmentId: string) => void;
+  removeFromCart: (lineKey: string) => void;
+  barbers: Barber[];
+  setLineBarber: (lineKey: string, barberId: string | null) => void;
+  linesWithoutBarber: number;
   subtotal: number;
   discountAmount: number;
   activeDiscount: Discount | null;
@@ -35,6 +39,9 @@ interface CartPanelProps {
 export default function CartPanel({
   cart,
   removeFromCart,
+  barbers,
+  setLineBarber,
+  linesWithoutBarber,
   subtotal,
   discountAmount,
   activeDiscount,
@@ -112,27 +119,48 @@ export default function CartPanel({
       {/* Cart Items List */}
       <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
         {cart.length > 0 ? (
-          cart.map((item) => (
-            <div key={item.treatment.id} className="flex justify-between items-start border-b border-line/70 pb-3">
+          cart.map((item) => {
+            const lineKey = cartLineKey(item);
+            return (
+            <div key={lineKey} className="flex justify-between items-start border-b border-line/70 pb-3">
               <div className="flex-1 min-w-0 pr-2">
                 <h4 className="text-xs font-bold text-gray-800 truncate leading-normal">{item.treatment.nama_layanan}</h4>
                 <p className="text-[10px] text-gray-400 mt-1 font-semibold">
                   {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
                 </p>
+                <label className="mt-2 flex items-center gap-2">
+                  <UserRound className={`w-4 h-4 flex-shrink-0 ${item.barberId ? 'text-secondary' : 'text-[#C85C5C]'}`} />
+                  <span className="sr-only">Kapster untuk {item.treatment.nama_layanan}</span>
+                  <select
+                    value={item.barberId ?? ''}
+                    onChange={(e) => setLineBarber(lineKey, e.target.value || null)}
+                    data-testid="cart-line-barber"
+                    className={`w-full h-12 px-3 rounded-xl border text-xs font-semibold bg-white cursor-pointer focus:outline-none focus:border-secondary ${
+                      item.barberId ? 'border-line text-primary' : 'border-[#C85C5C]/60 text-[#C85C5C]'
+                    }`}
+                  >
+                    <option value="">Pilih kapster...</option>
+                    {barbers.map((b) => (
+                      <option key={b.id} value={b.id}>{b.nama}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
               <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
                 <span className="text-xs font-bold text-primary font-mono whitespace-nowrap">
                   Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
                 </span>
                 <button
-                  onClick={() => removeFromCart(item.treatment.id)}
+                  onClick={() => removeFromCart(lineKey)}
+                  aria-label={`Kurangi ${item.treatment.nama_layanan}`}
                   className="text-red-400 mt-2 opacity-70 hover:opacity-100 transition-opacity p-1.5 hover:bg-rose-50 rounded-xl cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-          ))
+            );
+          })
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3.5">
             <div className="w-12 h-12 rounded-2xl bg-tint flex items-center justify-center text-secondary animate-pulse">
@@ -321,6 +349,14 @@ export default function CartPanel({
           <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
             <AlertCircle className="w-3.5 h-3.5 text-[#C85C5C]" />
             Shift closed pending offline flush.
+          </p>
+        ) : cart.length > 0 && barbers.length === 0 ? (
+          <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2">
+            Belum ada kapster aktif. Tambahkan di menu Staf &amp; Kapster.
+          </p>
+        ) : linesWithoutBarber > 0 && !isProcessing ? (
+          <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2">
+            Pilih kapster untuk setiap layanan ({linesWithoutBarber} belum).
           </p>
         ) : isCheckoutDisabled && cart.length > 0 && !isProcessing ? (
           <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2">

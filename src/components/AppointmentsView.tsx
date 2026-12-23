@@ -13,7 +13,7 @@ import {
   CheckCircle,
   HelpCircle
 } from 'lucide-react';
-import { Appointment, Customer, Treatment, Therapist } from '../types';
+import { Appointment, Customer, Treatment, Barber } from '../types';
 
 interface AppointmentsViewProps {
   appointments: Appointment[];
@@ -22,16 +22,16 @@ interface AppointmentsViewProps {
   onCancelAppointment?: (appId: string) => void;
   customers?: Customer[];
   treatments?: Treatment[];
-  /** Therapist list sourced from `therapists` DB table — NOT users table */
-  therapistList?: Therapist[];
+  /** Barber list sourced from `barbers` DB table — NOT users table */
+  barberList?: Barber[];
   userRole?: string;
 }
 
 interface RenderedAppointment {
   id: string;
   customerName: string;
-  therapistId: string;
-  therapistName: string;
+  barberId: string;
+  barberName: string;
   treatmentName: string;
   timeSlot: string;
   duration: number;
@@ -42,8 +42,8 @@ interface RenderedAppointment {
   category: string;
 }
 
-// Default seed therapists for offline/demo mode (replaced by DB data in production)
-const DEFAULT_THERAPISTS: Therapist[] = [];
+// Default seed barbers for offline/demo mode (replaced by DB data in production)
+const DEFAULT_BARBERS: Barber[] = [];
 
 // Pastel colors function for categorizing services
 const getPastelColor = (category: string) => {
@@ -94,7 +94,7 @@ export default function AppointmentsView({
   onCancelAppointment,
   customers = [], 
   treatments = [],
-  therapistList,
+  barberList,
   userRole
 }: AppointmentsViewProps) {
   const [selectedDate, setSelectedDate] = useState('Hari ini, 24 Okt 2023');
@@ -104,7 +104,7 @@ export default function AppointmentsView({
   const [selectedAppIdForAction, setSelectedAppIdForAction] = useState<string | null>(null);
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
-  const [selectedTherapistId, setSelectedTherapistId] = useState<string>('ALL');
+  const [selectedBarberId, setSelectedBarberId] = useState<string>('ALL');
 
   React.useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -112,18 +112,18 @@ export default function AppointmentsView({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Resolve active therapist list: prefer prop from DB, fall back to defaults
-  const activeTherapists = useMemo(() => {
-    const list = therapistList && therapistList.length > 0 ? therapistList : DEFAULT_THERAPISTS;
+  // Resolve active barber list: prefer prop from DB, fall back to defaults
+  const activeBarbers = useMemo(() => {
+    const list = barberList && barberList.length > 0 ? barberList : DEFAULT_BARBERS;
     return list.filter(t => t.is_active);
-  }, [therapistList]);
+  }, [barberList]);
 
   // Form Booking States
   const [formData, setFormData] = useState({
     customerId: '',
     customerName: '',
-    therapistId: '',
-    therapistName: '',
+    barberId: '',
+    barberName: '',
     timeSlot: '11:00',
     treatmentId: '',
     notes: ''
@@ -134,8 +134,8 @@ export default function AppointmentsView({
     return treatments || [];
   }, [treatments]);
 
-  // Specialty lookup — derived from treatment categories per therapist
-  const getTherapistDisplayName = (t: Therapist) => `${t.nama}`;
+  // Specialty lookup — derived from treatment categories per barber
+  const getBarberDisplayName = (t: Barber) => `${t.nama}`;
 
   const hours = [
     '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'
@@ -165,8 +165,8 @@ export default function AppointmentsView({
       return {
         id: app.id || `custom-${index}`,
         customerName: app.patientName,
-        therapistId: app.therapist_id,          // FK → therapists.id
-        therapistName: app.therapistName,        // from therapists.nama
+        barberId: app.barber_id,          // FK → barbers.id
+        barberName: app.barberName,        // from barbers.nama
         treatmentName: app.label,
         timeSlot: app.startTime,
         duration: durationInMins,
@@ -184,9 +184,9 @@ export default function AppointmentsView({
   // Real-time conflict engine
   const conflictDetection = useMemo(() => {
     const selectedSlot = formData.timeSlot;
-    const selectedTherapist = formData.therapistId;
+    const selectedBarber = formData.barberId;
 
-    if (!selectedSlot || !selectedTherapist) {
+    if (!selectedSlot || !selectedBarber) {
       return { isConflict: false, reason: '' };
     }
 
@@ -201,25 +201,25 @@ export default function AppointmentsView({
     const duration = selectedTreatment?.duration || 60;
     const targetEnd = targetStart + duration;
 
-    // Check collisions — compare therapist_id (UUID or seeded string)
+    // Check collisions — compare barber_id (UUID or seeded string)
     for (const app of dynamicAppointments) {
-      if (app.therapistId === selectedTherapist) {
+      if (app.barberId === selectedBarber) {
         const appStart = timeToMins(app.timeSlot);
         const appEnd = appStart + app.duration;
 
         // check standard range overlap: targetStart < appEnd && targetEnd > appStart
         if (targetStart < appEnd && targetEnd > appStart) {
-          const tName = activeTherapists.find(t => t.id === selectedTherapist)?.nama ?? selectedTherapist;
+          const tName = activeBarbers.find(t => t.id === selectedBarber)?.nama ?? selectedBarber;
           return { 
             isConflict: true, 
-            reason: `Terapis ${tName} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).` 
+            reason: `Kapster ${tName} sudah memiliki agenda "${app.treatmentName}" untuk ${app.customerName} pada jam ${app.timeSlot} (${app.duration} menit).` 
           };
         }
       }
     }
 
     return { isConflict: false, reason: '' };
-  }, [formData, dynamicAppointments, activeTherapists]);
+  }, [formData, dynamicAppointments, activeBarbers]);
 
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,8 +247,8 @@ export default function AppointmentsView({
     const newApp: Appointment = {
       id: crypto.randomUUID(),
       customer_id: customerId,
-      therapist_id: formData.therapistId,
-      therapistName: formData.therapistName,
+      barber_id: formData.barberId,
+      barberName: formData.barberName,
       service_id: serviceId,
       patientName: clientName || 'Walk-In Guest',
       startTime: formData.timeSlot,
@@ -263,13 +263,13 @@ export default function AppointmentsView({
     }
 
     setIsDrawerOpen(false);
-    // Reset — restore default therapist from active list
-    const defaultTherapist = activeTherapists[1] ?? activeTherapists[0];
+    // Reset — restore default barber from active list
+    const defaultBarber = activeBarbers[1] ?? activeBarbers[0];
     setFormData({
       customerId: '',
       customerName: '',
-      therapistId: defaultTherapist?.id ?? '',
-      therapistName: defaultTherapist?.nama ?? '',
+      barberId: defaultBarber?.id ?? '',
+      barberName: defaultBarber?.nama ?? '',
       timeSlot: '13:00',
       treatmentId: '',
       notes: ''
@@ -281,7 +281,7 @@ export default function AppointmentsView({
       {/* Controls Bar & Header */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-line">
         <div>
-          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Therapist Scheduling Matrix</h2>
+          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Jadwal Kapster</h2>
           <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Coordinate client treatments, manage work schedules and mitigate conflict overlaps.</p>
         </div>
 
@@ -330,40 +330,40 @@ export default function AppointmentsView({
       </div>
 
       {/* Bento Matrix Calendar Scheduling Card */}
-      {activeTherapists.length === 0 ? (
+      {activeBarbers.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-12 bg-white border border-line rounded-2xl shadow-premium-sm space-y-4 min-h-[450px]">
           <div className="w-16 h-16 rounded-full bg-tint-soft border border-line flex items-center justify-center animate-pulse">
             <Users className="w-6 h-6 text-muted" />
           </div>
           <div className="text-center max-w-sm space-y-1.5">
-            <h3 className="text-sm font-bold text-ink-soft">Terapis Tidak Ditemukan</h3>
+            <h3 className="text-sm font-bold text-ink-soft">Kapster Tidak Ditemukan</h3>
             <p className="text-xs text-zinc-500 leading-relaxed font-medium">
-              Tidak ada terapis aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet untuk sinkronisasi pertama kali.
+              Tidak ada kapster aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet untuk sinkronisasi pertama kali.
             </p>
           </div>
         </div>
       ) : isMobile ? (
         <div className="space-y-4">
-          {/* 1. Swiper Terapis Horizontal */}
+          {/* 1. Swiper Kapster Horizontal */}
           <div className="flex overflow-x-auto gap-2 p-3 bg-white border border-line rounded-2xl shadow-sm no-scrollbar scroll-smooth">
             <button 
               type="button"
-              onClick={() => setSelectedTherapistId('ALL')}
+              onClick={() => setSelectedBarberId('ALL')}
               className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
-                selectedTherapistId === 'ALL' 
+                selectedBarberId === 'ALL' 
                   ? 'bg-muted text-white shadow-sm' 
                   : 'bg-tint text-ink-soft border border-line/50'
               }`}
             >
-              Semua Terapis
+              Semua Kapster
             </button>
-            {activeTherapists.map(t => (
+            {activeBarbers.map(t => (
               <button 
                 type="button"
                 key={t.id}
-                onClick={() => setSelectedTherapistId(t.id)}
+                onClick={() => setSelectedBarberId(t.id)}
                 className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
-                  selectedTherapistId === t.id 
+                  selectedBarberId === t.id 
                     ? 'bg-muted text-white shadow-sm' 
                     : 'bg-tint text-ink-soft border border-line/50'
                 }`}
@@ -378,8 +378,8 @@ export default function AppointmentsView({
             {hours.map((hour) => {
               const matchedApps = dynamicAppointments.filter(app => {
                 const matchesTime = app.timeSlot === hour;
-                const matchesTherapist = selectedTherapistId === 'ALL' || app.therapistId === selectedTherapistId;
-                return matchesTime && matchesTherapist;
+                const matchesBarber = selectedBarberId === 'ALL' || app.barberId === selectedBarberId;
+                return matchesTime && matchesBarber;
               });
 
               return (
@@ -397,7 +397,7 @@ export default function AppointmentsView({
                           >
                             <div className="flex justify-between items-center">
                               <span className="text-xs font-bold text-ink-soft">{app.treatmentName}</span>
-                              <span className="text-[9px] font-bold text-gray-400 font-mono uppercase">{app.therapistName}</span>
+                              <span className="text-[9px] font-bold text-gray-400 font-mono uppercase">{app.barberName}</span>
                             </div>
                             <p className="text-[11px] font-bold text-zinc-500 mt-1 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-muted"></span>
@@ -413,7 +413,7 @@ export default function AppointmentsView({
                           setFormData(prev => ({
                             ...prev,
                             timeSlot: hour,
-                            therapistId: selectedTherapistId !== 'ALL' ? selectedTherapistId : (activeTherapists[0]?.id || '')
+                            barberId: selectedBarberId !== 'ALL' ? selectedBarberId : (activeBarbers[0]?.id || '')
                           }));
                           setIsDrawerOpen(true);
                         }}
@@ -432,15 +432,15 @@ export default function AppointmentsView({
         <div className="bg-white border border-line rounded-2xl shadow-premium-md overflow-hidden">
           {/* Matrix Header (X-Axis Resources) */}
           <div className="grid border-b border-line bg-tint/20"
-            style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
+            style={{ gridTemplateColumns: `80px repeat(${activeBarbers.length}, 1fr)` }}>
             <div className="p-4 text-right text-[10px] font-bold text-zinc-400 border-r border-line/50 flex items-end justify-end font-mono">
               WIB +07
             </div>
-            {activeTherapists.map((therapist) => (
-              <div key={therapist.id} className="p-4 text-center border-r border-line/40 last:border-r-0">
-                <span className="text-xs font-bold text-ink-soft block leading-tight">{getTherapistDisplayName(therapist)}</span>
+            {activeBarbers.map((barber) => (
+              <div key={barber.id} className="p-4 text-center border-r border-line/40 last:border-r-0">
+                <span className="text-xs font-bold text-ink-soft block leading-tight">{getBarberDisplayName(barber)}</span>
                 <span className="inline-block text-[9px] font-bold text-muted mt-1.5 uppercase tracking-wider bg-tint px-2 py-0.5 rounded-md border border-line/40">
-                  Terapis Aktif
+                  Kapster Aktif
                 </span>
               </div>
             ))}
@@ -448,7 +448,7 @@ export default function AppointmentsView({
 
           {/* Matrix Body (Y-Axis Time & Resource Lanes) */}
           <div className="grid relative bg-white min-h-[760px]"
-            style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
+            style={{ gridTemplateColumns: `80px repeat(${activeBarbers.length}, 1fr)` }}>
             {/* Horizontal Grid lines helper */}
             <div className="absolute inset-0 pointer-events-none flex flex-col z-0">
               {hours.map((_, i) => (
@@ -465,14 +465,14 @@ export default function AppointmentsView({
               </div>
             </div>
 
-            {/* Dynamic Lanes — one per active therapist */}
-            {activeTherapists.map((therapist, laneIndex) => {
-              const isLastLane = laneIndex === activeTherapists.length - 1;
+            {/* Dynamic Lanes — one per active barber */}
+            {activeBarbers.map((barber, laneIndex) => {
+              const isLastLane = laneIndex === activeBarbers.length - 1;
 
               return (
-                <div key={therapist.id} className={`relative z-10 ${isLastLane ? '' : 'border-r border-line/30'} p-2 min-h-full`}>
+                <div key={barber.id} className={`relative z-10 ${isLastLane ? '' : 'border-r border-line/30'} p-2 min-h-full`}>
                   {dynamicAppointments
-                    .filter(app => app.therapistId === therapist.id)
+                    .filter(app => app.barberId === barber.id)
                     .map(app => {
                       const catStyle = getPastelColor(app.category);
                       return (
@@ -498,7 +498,7 @@ export default function AppointmentsView({
                           {app.isConflict && activeTooltip === app.id && (
                             <div className="absolute -top-[64px] left-1/2 -translate-x-1/2 w-[250px] bg-rose-600 text-white rounded-xl shadow-premium-lg p-3 flex items-start gap-2 z-50 animate-pulse pointer-events-none text-left">
                               <AlertTriangle className="w-4 h-4 text-white flex-shrink-0 mt-0.5" />
-                              <span className="text-[10px] font-bold leading-snug">Overlap terdeteksi: Terapis {therapist.nama} sudah memiliki jadwal pada jam ini!</span>
+                              <span className="text-[10px] font-bold leading-snug">Overlap terdeteksi: Kapster {barber.nama} sudah memiliki jadwal pada jam ini!</span>
                               <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-rose-600 rotate-45"></div>
                             </div>
                           )}
@@ -544,7 +544,7 @@ export default function AppointmentsView({
             <div className="px-8 py-6 border-b border-line flex justify-between items-center bg-tint/20">
               <h3 className="text-base font-bold text-ink-soft flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-muted" />
-                Reservasi Booking Terapis
+                Reservasi Booking Kapster
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
@@ -558,9 +558,9 @@ export default function AppointmentsView({
             <form onSubmit={handleBookingSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
                 {/* Check user role */}
-                {userRole === 'Terapis' && (
+                {userRole === 'Kapster' && (
                   <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-amber-950 font-bold mb-2 leading-relaxed">
-                    Review Mode: Anda login sebagai Terapis. Database Row Level Security (RLS) hanya mengizinkan pengamatan matrix; Tombol Submit dikunci.
+                    Review Mode: Anda login sebagai Kapster. Database Row Level Security (RLS) hanya mengizinkan pengamatan matrix; Tombol Submit dikunci.
                   </div>
                 )}
 
@@ -611,23 +611,23 @@ export default function AppointmentsView({
                   )}
                 </div>
 
-                {/* Therapist Picker */}
+                {/* Barber Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-ink-soft tracking-wider">Pilih Terapis Melayani *</label>
+                  <label className="block text-[10px] font-bold uppercase text-ink-soft tracking-wider">Pilih Kapster Melayani *</label>
                   <div className="grid grid-cols-3 gap-2">
-                    {activeTherapists.map(t => (
+                    {activeBarbers.map(t => (
                       <button
                         type="button"
                         key={t.id}
-                        onClick={() => setFormData(p => ({ ...p, therapistId: t.id, therapistName: t.nama }))}
+                        onClick={() => setFormData(p => ({ ...p, barberId: t.id, barberName: t.nama }))}
                         className={`p-3.5 border rounded-xl text-center cursor-pointer transition-all flex flex-col items-center justify-center ${
-                          formData.therapistId === t.id 
+                          formData.barberId === t.id 
                             ? 'border-muted bg-tint text-muted font-bold ring-1 ring-muted/40 shadow-premium-sm' 
                             : 'border-line text-ink-soft hover:bg-tint/20 font-semibold'
                         }`}
                       >
                         <span className="block text-xs leading-none">{t.nama}</span>
-                        <span className="text-[9px] opacity-75 font-semibold leading-none block mt-1">Terapis</span>
+                        <span className="text-[9px] opacity-75 font-semibold leading-none block mt-1">Kapster</span>
                       </button>
                     ))}
                   </div>
@@ -695,9 +695,9 @@ export default function AppointmentsView({
                 </button>
                 <button 
                   type="submit"
-                  disabled={conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
+                  disabled={conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.barberId}
                   className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
-                    conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
+                    conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.barberId
                       ? 'bg-zinc-200 text-zinc-400 border border-line cursor-not-allowed opacity-50 shadow-none' 
                       : 'bg-muted hover:bg-ink-soft shadow-premium-sm hover:shadow-premium-md'
                   }`}
@@ -749,8 +749,8 @@ export default function AppointmentsView({
                   <span className="font-bold text-ink-soft text-xs">{app.treatmentName}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-tint/50 pb-2.5">
-                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Terapis Melayani</span>
-                  <span className="font-bold text-ink-soft text-xs">{app.therapistName}</span>
+                  <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Kapster Melayani</span>
+                  <span className="font-bold text-ink-soft text-xs">{app.barberName}</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-tint/50 pb-2.5">
                   <span className="font-bold text-zinc-400 text-[9px] uppercase tracking-wider">Jam Booking</span>
