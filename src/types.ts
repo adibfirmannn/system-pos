@@ -109,6 +109,7 @@ export interface OfflineTransaction {
   customer_phone?: string | null; // Customer phone (guest/registered)
   processed_by: string;    // FK → users.id (casher tracking)
   operator_name?: string;  // Nama kasir aktif dari sesi shift harian
+  shift_id?: string | null; // FK → cash_shifts.id, shift yang aktif saat transaksi
   appointment_id?: string; // Sourced from appointments.id (optional)
   discount_id?: string;    // Sourced from discounts.id (optional)
   discount_amount: number; // Recorded precise currency subtraction (mandatory)

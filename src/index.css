@@ -13,6 +13,7 @@
   --color-surface: #FFFFFF;
   --color-primary: #000000;          /* hitam pekat — aksen kuat, hover tombol */
   --color-secondary: #171717;        /* hitam lembut — CTA, state aktif */
+  --color-brand-black: #111111;      /* latar logo Black Barber — samakan dengan latar file logo */
   --color-accent: #A3A3A3;           /* abu sedang — highlight halus */
 
   /* Semantic */

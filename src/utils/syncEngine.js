@@ -623,8 +623,14 @@ async function doFlushMutationQueue() {
           json: async () => error ? error : data,
           text: async () => JSON.stringify(error || data)
         };
-      } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
-        const query = supabase
+      } else if (mut.type === 'CREATE_TRANSACTION') {
+        // Replay idempoten, urutannya sama dengan checkout online:
+        // 1. insert transaksi sebagai Draft (abaikan kalau id sudah ada -> nota yang
+        //    sudah Done/Voided tidak pernah ditimpa),
+        // 2. upsert item per (transaction_id, service_id) lengkap dengan quantity,
+        // 3. ubah Draft -> status akhir supaya trigger server menghitung ulang total.
+        const finalStatus = mut.payload.status || 'Done';
+        const txQuery = supabase
           .from('transactions')
           .upsert({
             id: mut.payload.id,
@@ -633,67 +639,85 @@ async function doFlushMutationQueue() {
             customer_name: mut.payload.customer_name || null,
             customer_phone: mut.payload.customer_phone || null,
             processed_by: mut.payload.processed_by,
+            shift_id: mut.payload.shift_id || null,
             appointment_id: mut.payload.appointment_id || null,
             discount_id: mut.payload.discount_id || null,
             discount_amount: mut.payload.discount_amount || 0,
             payment_method: mut.payload.payment_method,
             offline_sender: mut.payload.offline_sender || null,
             offline_media: mut.payload.offline_media || null,
-            status: mut.payload.status || 'Done',
+            status: 'Draft',
             total_amount: mut.payload.total_amount,
-            shift_id: mut.payload.shift_id || null,
             created_at: mut.payload.created_at,
             synchronized_at: new Date().toISOString()
-          })
-          .select();
-        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
-        const { data, error, status: txStatus } = await query;
+          }, { onConflict: 'id', ignoreDuplicates: true });
+        txQuery.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { error: txErr, status: txStatus } = await txQuery;
 
-        if (error) {
+        let stepError = txErr ? { error: txErr, status: txStatus } : null;
+
+        if (!stepError && Array.isArray(mut.payload.cart) && mut.payload.cart.length > 0) {
+          const itemsToUpsert = mut.payload.cart.map((item) => ({
+            transaction_id: mut.payload.id,
+            service_id: item.service_id,
+            price_at_sale: item.harga_jual,
+            quantity: Math.max(1, Number(item.quantity) || 1)
+          }));
+          const itemsQuery = supabase
+            .from('transaction_items')
+            .upsert(itemsToUpsert, { onConflict: 'transaction_id,service_id' });
+          itemsQuery.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+          const { error: itemsErr, status: itemsStatus } = await itemsQuery;
+          if (itemsErr) stepError = { error: itemsErr, status: itemsStatus };
+        }
+
+        if (!stepError && finalStatus !== 'Draft') {
+          const finalizeQuery = supabase
+            .from('transactions')
+            .update({ status: finalStatus })
+            .eq('id', mut.payload.id)
+            .eq('status', 'Draft');
+          finalizeQuery.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+          const { error: finErr, status: finStatus } = await finalizeQuery;
+          if (finErr) stepError = { error: finErr, status: finStatus };
+        }
+
+        if (stepError) {
           response = {
             ok: false,
-            status: txStatus,
-            json: async () => error,
-            text: async () => JSON.stringify(error)
+            status: stepError.status,
+            json: async () => stepError.error,
+            text: async () => JSON.stringify(stepError.error)
           };
         } else {
-          if (mut.payload.cart && mut.payload.cart.length > 0) {
-            const itemsToInsert = mut.payload.cart.map((item) => ({
-              transaction_id: mut.payload.id,
-              service_id: item.service_id,
-              price_at_sale: item.harga_jual
-            }));
-
-            const itemsQuery = supabase
-              .from('transaction_items')
-              .upsert(itemsToInsert);
-            itemsQuery.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
-            const { error: itemsErr, status: itemsStatus } = await itemsQuery;
-
-            if (itemsErr) {
-              response = {
-                ok: false,
-                status: itemsStatus,
-                json: async () => itemsErr,
-                text: async () => JSON.stringify(itemsErr)
-              };
-            } else {
-              response = {
-                ok: true,
-                status: 201,
-                json: async () => ({ message: 'OK' }),
-                text: async () => 'OK'
-              };
-            }
-          } else {
-            response = {
-              ok: true,
-              status: txStatus,
-              json: async () => data,
-              text: async () => JSON.stringify(data)
-            };
-          }
+          response = {
+            ok: true,
+            status: 201,
+            json: async () => ({ message: 'OK' }),
+            text: async () => 'OK'
+          };
         }
+      } else if (mut.type === 'UPDATE_TRANSACTION') {
+        // Perubahan pada transaksi yang sudah ada (bukan pembuatan nota baru)
+        const query = supabase
+          .from('transactions')
+          .update({
+            customer_id: mut.payload.customer_id || null,
+            customer_name: mut.payload.customer_name || null,
+            customer_phone: mut.payload.customer_phone || null,
+            status: mut.payload.status,
+            synchronized_at: new Date().toISOString()
+          })
+          .eq('id', mut.payload.id)
+          .select();
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { data, error, status } = await query;
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : data,
+          text: async () => JSON.stringify(error || data)
+        };
       } else if (mut.type === 'CREATE_CASH_SHIFT') {
         const query = supabase
           .from('cash_shifts')

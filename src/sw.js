@@ -321,27 +321,33 @@ async function backgroundSyncFlush() {
           throw new Error(`Service upsert failed [${response.status}]: ${errBody}`);
         }
 
-      } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
-        // FIX: Direct REST upsert ke tabel transactions.
-        // RPC upsert_transaction tidak ada di schema — gunakan Prefer: resolution=merge-duplicates
-        // agar operasi ini idempoten dan aman untuk retry.
-        response = await fetch(`${supabaseUrl}/rest/v1/transactions`, {
+      } else if (mut.type === 'CREATE_TRANSACTION') {
+        // Replay idempoten (sama dengan syncEngine.js):
+        // 1. insert Draft, abaikan kalau id sudah ada (nota Done/Voided tidak ditimpa)
+        // 2. upsert item per (transaction_id, service_id) dengan quantity
+        // 3. Draft -> status akhir supaya trigger server menghitung ulang total
+        const finalStatus = mut.payload.status || 'Done';
+        response = await fetch(`${supabaseUrl}/rest/v1/transactions?on_conflict=id`, {
           method: 'POST',
           headers: {
             ...headers,
-            'Prefer': 'resolution=merge-duplicates,return=representation'
+            'Prefer': 'resolution=ignore-duplicates,return=minimal'
           },
           body: JSON.stringify({
             id: mut.payload.id,
-            customer_id: mut.payload.customer_id,
+            session_id: mut.payload.session_id || crypto.randomUUID(),
+            customer_id: mut.payload.customer_id || null,
+            customer_name: mut.payload.customer_name || null,
+            customer_phone: mut.payload.customer_phone || null,
             processed_by: mut.payload.processed_by,
+            shift_id: mut.payload.shift_id || null,
             appointment_id: mut.payload.appointment_id || null,
             discount_id: mut.payload.discount_id || null,
             discount_amount: mut.payload.discount_amount || 0,
             payment_method: mut.payload.payment_method,
             offline_sender: mut.payload.offline_sender || null,
             offline_media: mut.payload.offline_media || null,
-            status: mut.payload.status || 'Done',
+            status: 'Draft',
             total_amount: mut.payload.total_amount,
             created_at: mut.payload.created_at,
             synchronized_at: new Date().toISOString()
@@ -350,30 +356,66 @@ async function backgroundSyncFlush() {
 
         if (!response.ok) {
           const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Transaction upsert failed [${response.status}]: ${errBody}`);
+          throw new Error(`Transaction insert failed [${response.status}]: ${errBody}`);
         }
 
-        // Step B: Upsert cart items ke transaction_items
-        if (mut.payload.cart && mut.payload.cart.length > 0) {
-          const itemsToInsert = mut.payload.cart.map(item => ({
+        if (Array.isArray(mut.payload.cart) && mut.payload.cart.length > 0) {
+          const itemsToUpsert = mut.payload.cart.map(item => ({
             transaction_id: mut.payload.id,
             service_id: item.service_id,
-            price_at_sale: item.harga_jual
+            price_at_sale: item.harga_jual,
+            quantity: Math.max(1, Number(item.quantity) || 1)
           }));
 
-          const itemResponse = await fetch(`${supabaseUrl}/rest/v1/transaction_items`, {
+          const itemResponse = await fetch(`${supabaseUrl}/rest/v1/transaction_items?on_conflict=transaction_id,service_id`, {
             method: 'POST',
             headers: {
               ...headers,
-              'Prefer': 'resolution=merge-duplicates'
+              'Prefer': 'resolution=merge-duplicates,return=minimal'
             },
-            body: JSON.stringify(itemsToInsert)
+            body: JSON.stringify(itemsToUpsert)
           });
 
           if (!itemResponse.ok) {
             const errBody = await itemResponse.text().catch(() => itemResponse.statusText);
             throw new Error(`Cart items push failed [${itemResponse.status}]: ${errBody}`);
           }
+        }
+
+        if (finalStatus !== 'Draft') {
+          const finalizeResponse = await fetch(`${supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(mut.payload.id)}&status=eq.Draft`, {
+            method: 'PATCH',
+            headers: {
+              ...headers,
+              'Prefer': 'return=minimal'
+            },
+            body: JSON.stringify({ status: finalStatus })
+          });
+
+          if (!finalizeResponse.ok) {
+            const errBody = await finalizeResponse.text().catch(() => finalizeResponse.statusText);
+            throw new Error(`Transaction finalize failed [${finalizeResponse.status}]: ${errBody}`);
+          }
+        }
+      } else if (mut.type === 'UPDATE_TRANSACTION') {
+        response = await fetch(`${supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({
+            customer_id: mut.payload.customer_id || null,
+            customer_name: mut.payload.customer_name || null,
+            customer_phone: mut.payload.customer_phone || null,
+            ...(mut.payload.status ? { status: mut.payload.status } : {}),
+            synchronized_at: new Date().toISOString()
+          })
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Transaction update failed [${response.status}]: ${errBody}`);
         }
       }
 

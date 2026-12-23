@@ -12,7 +12,7 @@
 // 2. Client POST to this function with { identifier, computedHash }
 // 3. Edge Function verifies hash match against database using service role key
 // 4. On success: performs terminal Supabase Auth login using TERMINAL_PASSWORD env var
-// 5. Returns { user, access_token, expires_at } — terminal password never reaches browser
+// 5. Returns { user, access_token, refresh_token, expires_at } — terminal password never reaches browser
 //
 // Environment variables required (set via: npx supabase secrets set TERMINAL_PASSWORD=...):
 //   SUPABASE_URL — auto-provided by Supabase Edge runtime
@@ -119,6 +119,9 @@ serve(async (req: Request) => {
     JSON.stringify({
       user,
       access_token: authData.session.access_token,
+      // refresh_token dipakai client (supabase.auth.setSession) supaya token
+      // diperbarui otomatis; tanpa ini sesi mati setelah access token kedaluwarsa (1 jam).
+      refresh_token: authData.session.refresh_token,
       expires_at: authData.session.expires_at,
     }),
     { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }

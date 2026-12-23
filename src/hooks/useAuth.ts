@@ -101,6 +101,32 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
   // checkActualConnectivity → [checkActualConnectivity] berubah → useEffect
   // re-run → validateSession dipanggil lagi → infinite loop.
   const connectivityCheckRef = useRef(checkActualConnectivity);
+  // Saat supabase-js memperbarui token terminal, simpan token baru untuk Service Worker
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    (async () => {
+      const { supabase } = await import('../lib/supabaseClient');
+      // Callback ini dijalankan saat supabase-js masih memegang auth lock.
+      // Jangan await apa pun di sini (deadlock: setSession/getSession macet) —
+      // tunda kerjaan ke luar lock dengan setTimeout.
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && session?.access_token) {
+          const accessToken = session.access_token;
+          setTimeout(async () => {
+            const { saveSessionCredentials } = await import('../utils/storageEngine');
+            await saveSessionCredentials(
+              accessToken,
+              import.meta.env.VITE_SUPABASE_URL || '',
+              import.meta.env.VITE_SUPABASE_ANON_KEY || ''
+            );
+          }, 0);
+        }
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+    })();
+    return () => unsubscribe?.();
+  }, []);
+
   useEffect(() => {
     connectivityCheckRef.current = checkActualConnectivity;
   });
@@ -249,6 +275,18 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
             if (edgeData.access_token) {
               sessionToken = edgeData.access_token;
               expiresAt = edgeData.expires_at;
+
+              // Pasang token terminal ke client Supabase. Tanpa ini semua request
+              // berjalan sebagai anon: tulis ditolak RLS (42501) dan baca kosong.
+              if (edgeData.refresh_token) {
+                const { error: setSessionErr } = await supabase.auth.setSession({
+                  access_token: edgeData.access_token,
+                  refresh_token: edgeData.refresh_token,
+                });
+                if (setSessionErr) {
+                  console.warn('[Auth] Gagal memasang sesi terminal ke client Supabase:', setSessionErr);
+                }
+              }
             }
           } else {
             console.warn('[Auth] Edge Function terminal login returned non-OK. Falling back to anon key. Status:', edgeResponse.status);
@@ -389,7 +427,9 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
       // Sign out dari Supabase Auth (invalidasi token di server)
       try {
         const { supabase } = await import('../lib/supabaseClient');
-        await supabase.auth.signOut();
+        // scope 'local': semua kasir berbagi satu akun terminal, jadi signOut global
+        // akan ikut mengeluarkan tablet lain.
+        await supabase.auth.signOut({ scope: 'local' });
       } catch (signOutErr) {
         // Non-blocking: jika offline, Supabase signOut gagal tapi tidak apa-apa
         console.warn('[Auth] Supabase signOut gagal (mungkin offline):', signOutErr);

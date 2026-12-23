@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag } from 'lucide-react';
+import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag, Loader2 } from 'lucide-react';
 import { CartItem, Customer, Discount } from '../../types';
 import PaymentSelector from './PaymentSelector';
 
@@ -16,6 +16,7 @@ interface CartPanelProps {
   customers: Customer[];
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
+  isProcessing?: boolean;
   hasPendingClose: boolean;
   requiresOfflineVerification: boolean;
   offlineVerificationMode: 'sender' | 'photo';
@@ -44,6 +45,7 @@ export default function CartPanel({
   customers,
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
+  isProcessing = false,
   hasPendingClose,
   requiresOfflineVerification,
   offlineVerificationMode,
@@ -303,15 +305,24 @@ export default function CartPanel({
               : 'bg-secondary text-white hover:bg-primary shadow-[0_4px_20px_rgba(0,0,0,0.35)] hover:shadow-[0_6px_28px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 active:translate-y-0'
           }`}
         >
-          <FileText className="w-4 h-4 flex-shrink-0" />
-          Checkout &amp; Print Struk
+          {isProcessing ? (
+            <>
+              <Loader2 className="w-4 h-4 flex-shrink-0 animate-spin" />
+              Memproses...
+            </>
+          ) : (
+            <>
+              <FileText className="w-4 h-4 flex-shrink-0" />
+              Checkout &amp; Print Struk
+            </>
+          )}
         </button>
         {hasPendingClose ? (
           <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
             <AlertCircle className="w-3.5 h-3.5 text-[#C85C5C]" />
             Shift closed pending offline flush.
           </p>
-        ) : isCheckoutDisabled && cart.length > 0 ? (
+        ) : isCheckoutDisabled && cart.length > 0 && !isProcessing ? (
           <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2">
             Isi verifikasi pembayaran offline.
           </p>

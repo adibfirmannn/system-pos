@@ -35,6 +35,8 @@ interface POSTerminalViewProps {
   isAuthReady: boolean;
   offlineQueue?: any[];
   isMobile?: boolean;
+  // Ringkasan shift dari App (modal awal + tunai shift ini, online & offline)
+  shiftSummary?: { id?: string; expectedCash: number };
 }
 
 const MEANINGLESS_INPUTS = ['', '.', '-', 'test', 'xxx', 'asdf', '0', '00', 'n/a'];
@@ -58,6 +60,7 @@ export default function POSTerminalView({
   isAuthReady,
   offlineQueue = [],
   isMobile = false,
+  shiftSummary,
 }: POSTerminalViewProps) {
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
@@ -119,6 +122,10 @@ export default function POSTerminalView({
 
   // Void Flow States
   const [lastTransactionId, setLastTransactionId] = useState<string | null>(null);
+  const [lastTransactionAt, setLastTransactionAt] = useState<string | null>(null);
+  // Kunci checkout supaya ketuk ganda tidak membuat 2 transaksi
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const checkoutLockRef = useRef(false);
   const [voidReason, setVoidReason] = useState('');
   const [isVoiding, setIsVoiding] = useState(false);
   const [showVoidInput, setShowVoidInput] = useState(false);
@@ -239,7 +246,7 @@ export default function POSTerminalView({
     if (!activeShift?.id || !actualCashInput || !isAuthReady) return;
 
     const actualCash = parseFloat(actualCashInput);
-    const expectedCash = activeShift.expected_cash;
+    const expectedCash = expectedShiftCash;
 
     const payload = {
       id: activeShift.id,
@@ -367,7 +374,12 @@ export default function POSTerminalView({
     return Array.isArray(offlineQueue) && offlineQueue.some(item => item.type === 'CLOSE_CASH_SHIFT');
   }, [offlineQueue]);
 
-  const isCheckoutDisabled = cart.length === 0 || !isOfflineVerificationSatisfied || hasPendingClose;
+  // Kas seharusnya di laci: dari ringkasan shift App kalau shift-nya sama, kalau tidak pakai modal awal
+  const expectedShiftCash = activeShift && shiftSummary?.id === activeShift.id
+    ? shiftSummary.expectedCash
+    : Number(activeShift?.starting_cash) || 0;
+
+  const isCheckoutDisabled = cart.length === 0 || !isOfflineVerificationSatisfied || hasPendingClose || isCheckingOut;
 
   // Cart operations
   const addToCart = (treatment: Treatment) => {
@@ -450,6 +462,18 @@ export default function POSTerminalView({
   };
 
   const handleCheckout = async () => {
+    if (checkoutLockRef.current) return;
+    checkoutLockRef.current = true;
+    setIsCheckingOut(true);
+    try {
+      await performCheckout();
+    } finally {
+      checkoutLockRef.current = false;
+      setIsCheckingOut(false);
+    }
+  };
+
+  const performCheckout = async () => {
     const txId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
     const sessionId = crypto.randomUUID();
@@ -473,6 +497,7 @@ export default function POSTerminalView({
       customer_phone: finalCustomerPhone,
       processed_by: cleanCashierId,
       operator_name: activeShift?.operator_name || undefined,
+      shift_id: activeShift?.id || null,
       appointment_id: activeAppointmentId,
       discount_id: activeCustomer.discount_id || undefined,
       discount_amount: discountAmount,
@@ -506,6 +531,7 @@ export default function POSTerminalView({
           customer_name: tx.customer_name,
           customer_phone: tx.customer_phone,
           processed_by: tx.processed_by,
+          shift_id: tx.shift_id,
           appointment_id: tx.appointment_id || null,
           discount_id: tx.discount_id || null,
           discount_amount: tx.discount_amount,
@@ -571,6 +597,7 @@ export default function POSTerminalView({
 
     onAddTransaction(grandTotal, updatedCusts, activeAppointmentId);
     setLastTransactionId(tx.id);
+    setLastTransactionAt(tx.created_at);
     if (CHECKOUT_V2_ENABLED) {
       setCapturedCustomerName('Walk-in Guest');
       setCaptureName('');
@@ -892,6 +919,7 @@ export default function POSTerminalView({
             customers={customers}
             CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
             isCheckoutDisabled={isCheckoutDisabled}
+            isProcessing={isCheckingOut}
             hasPendingClose={hasPendingClose}
             requiresOfflineVerification={requiresOfflineVerification}
             offlineVerificationMode={offlineVerificationMode}
@@ -938,6 +966,7 @@ export default function POSTerminalView({
                   customers={customers}
                   CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
                   isCheckoutDisabled={isCheckoutDisabled}
+            isProcessing={isCheckingOut}
                   hasPendingClose={hasPendingClose}
                   requiresOfflineVerification={requiresOfflineVerification}
                   offlineVerificationMode={offlineVerificationMode}
@@ -999,6 +1028,8 @@ export default function POSTerminalView({
         setVoidReason={setVoidReason}
         handleVoidTransaction={handleVoidTransaction}
         isVoiding={isVoiding}
+        transactionId={lastTransactionId}
+        transactionAt={lastTransactionAt}
       />
 
       {/* Customer Post-Checkout Capture link (V2) */}
@@ -1026,6 +1057,11 @@ export default function POSTerminalView({
             <p className="text-xs text-zinc-500 font-semibold mb-5">
               Masukkan jumlah uang tunai fisik riil di dalam laci kasir saat ini untuk mengakhiri sesi.
             </p>
+
+            <div className="flex justify-between items-center bg-tint border border-line rounded-xl px-4 py-3 mb-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">Kas seharusnya</span>
+              <span className="text-sm font-bold font-mono text-ink" data-testid="expected-shift-cash">Rp {expectedShiftCash.toLocaleString('id-ID')}</span>
+            </div>
 
             <div className="space-y-2 text-left mb-6">
               <label className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">Saldo Fisik Kas Riil</label>
