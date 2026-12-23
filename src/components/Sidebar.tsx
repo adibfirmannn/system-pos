@@ -33,7 +33,7 @@ export default function Sidebar({
   // Navigation tabs - filtered based on RBAC rules!
   const navItems = [
     ...(userRole === 'Owner/Manager' ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
-    ...(userRole !== 'Terapis' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
+    ...(userRole !== 'Kapster' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
     { id: 'appointments', label: 'Matriks Janji Temu', icon: Calendar },
@@ -46,7 +46,7 @@ export default function Sidebar({
     ? 'PEMILIK/MANAJER'
     : userRole === 'Kasir/Front Desk'
     ? 'KASIR/RESEPSIONIS'
-    : 'TERAPIS';
+    : 'KAPSTER';
 
   const roleColor = userRole === 'Owner/Manager'
     ? 'bg-tint text-primary border border-line'
@@ -77,7 +77,7 @@ export default function Sidebar({
 
       {/* ── CTA BUTTON ── */}
       <div className="px-4 pt-4 pb-2">
-        {userRole !== 'Terapis' ? (
+        {userRole !== 'Kapster' ? (
           <button 
             onClick={() => onTabChange('pos')}
             className="w-full bg-secondary text-white hover:bg-primary transition-all duration-200 rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-bold cursor-pointer text-xs shadow-[0_4px_14px_rgba(0,0,0,0.30)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.40)] hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-wider"

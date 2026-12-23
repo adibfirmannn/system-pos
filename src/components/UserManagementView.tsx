@@ -18,22 +18,22 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { generateSalt, hashPassword } from '../utils/crypto';
-import { SystemUser, Therapist } from '../types';
+import { SystemUser, Barber } from '../types';
 
 interface UserManagementViewProps {
-  therapists?: Therapist[];
-  onAddTherapist: (therapist: Therapist) => Promise<void>;
-  onUpdateTherapist: (id: string, updates: Partial<Therapist>) => Promise<void>;
+  barbers?: Barber[];
+  onAddBarber: (barber: Barber) => Promise<void>;
+  onUpdateBarber: (id: string, updates: Partial<Barber>) => Promise<void>;
   isOnline: boolean;
 }
 
 export default function UserManagementView({
-  therapists = [],
-  onAddTherapist,
-  onUpdateTherapist,
+  barbers = [],
+  onAddBarber,
+  onUpdateBarber,
   isOnline
 }: UserManagementViewProps) {
-  const [activeTab, setActiveTab] = useState<'staff' | 'therapists'>('staff');
+  const [activeTab, setActiveTab] = useState<'staff' | 'barbers'>('staff');
   
   // Staff account states
   const [users, setUsers] = useState<SystemUser[]>([]);
@@ -54,11 +54,12 @@ export default function UserManagementView({
   });
   const [showPassword, setShowPassword] = useState(false);
 
-  // Therapist states
-  const [therapistSearchTerm, setTherapistSearchTerm] = useState('');
-  const [isTherapistDrawerOpen, setIsTherapistDrawerOpen] = useState(false);
-  const [editingTherapist, setEditingTherapist] = useState<Therapist | null>(null);
-  const [therapistNameInput, setTherapistNameInput] = useState('');
+  // Barber states
+  const [barberSearchTerm, setBarberSearchTerm] = useState('');
+  const [isBarberDrawerOpen, setIsBarberDrawerOpen] = useState(false);
+  const [editingBarber, setEditingBarber] = useState<Barber | null>(null);
+  const [barberNameInput, setBarberNameInput] = useState('');
+  const [barberCommissionInput, setBarberCommissionInput] = useState('0');
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -180,56 +181,64 @@ export default function UserManagementView({
     }
   };
 
-  // Therapist event handlers
-  const handleTherapistSubmit = async (e: React.FormEvent) => {
+  // Barber event handlers
+  const handleBarberSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const name = therapistNameInput.trim();
+    const name = barberNameInput.trim();
     if (name.length < 2) {
-      setErrorMsg('Nama terapis minimal 2 karakter.');
+      setErrorMsg('Nama kapster minimal 2 karakter.');
       return;
     }
 
-    setActionLoading('therapist-submit');
+    const commissionRate = Number(barberCommissionInput);
+    if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) {
+      setErrorMsg('Komisi harus angka 0 sampai 100 (persen).');
+      return;
+    }
+
+    setActionLoading('barber-submit');
     try {
-      if (editingTherapist) {
-        await onUpdateTherapist(editingTherapist.id, { nama: name });
-        setSuccessMsg(`Nama terapis berhasil diperbarui menjadi "${name}".`);
+      if (editingBarber) {
+        await onUpdateBarber(editingBarber.id, { nama: name, commission_rate: commissionRate });
+        setSuccessMsg(`Data kapster "${name}" berhasil diperbarui (komisi ${commissionRate}%).`);
       } else {
-        const newTherapist: Therapist = {
+        const newBarber: Barber = {
           id: crypto.randomUUID(),
           nama: name,
-          is_active: true
+          is_active: true,
+          commission_rate: commissionRate
         };
-        await onAddTherapist(newTherapist);
-        setSuccessMsg(`Terapis baru "${name}" berhasil didaftarkan.`);
+        await onAddBarber(newBarber);
+        setSuccessMsg(`Kapster baru "${name}" berhasil didaftarkan.`);
       }
-      setIsTherapistDrawerOpen(false);
-      setTherapistNameInput('');
-      setEditingTherapist(null);
+      setIsBarberDrawerOpen(false);
+      setBarberNameInput('');
+      setBarberCommissionInput('0');
+      setEditingBarber(null);
     } catch (err: any) {
-      console.error('[UserManagement] Therapist submit failed:', err);
-      setErrorMsg(err.message || 'Gagal menyimpan data terapis.');
+      console.error('[UserManagement] Barber submit failed:', err);
+      setErrorMsg(err.message || 'Gagal menyimpan data kapster.');
     } finally {
       setActionLoading(null);
     }
   };
 
-  const handleToggleTherapistActive = async (therapist: Therapist) => {
+  const handleToggleBarberActive = async (barber: Barber) => {
     if (actionLoading) return;
-    setActionLoading(therapist.id);
+    setActionLoading(barber.id);
     setErrorMsg(null);
     setSuccessMsg(null);
 
     try {
-      const nextStatus = !therapist.is_active;
-      await onUpdateTherapist(therapist.id, { is_active: nextStatus });
-      setSuccessMsg(`Status terapis "${therapist.nama}" berhasil ${nextStatus ? 'diaktifkan' : 'dinonaktifkan'}.`);
+      const nextStatus = !barber.is_active;
+      await onUpdateBarber(barber.id, { is_active: nextStatus });
+      setSuccessMsg(`Status kapster "${barber.nama}" berhasil ${nextStatus ? 'diaktifkan' : 'dinonaktifkan'}.`);
     } catch (err: any) {
-      console.error('[UserManagement] Failed to update therapist status:', err);
-      setErrorMsg('Gagal memperbarui status aktif terapis.');
+      console.error('[UserManagement] Failed to update barber status:', err);
+      setErrorMsg('Gagal memperbarui status aktif kapster.');
     } finally {
       setActionLoading(null);
     }
@@ -244,8 +253,8 @@ export default function UserManagementView({
     );
   });
 
-  const filteredTherapists = therapists.filter(t =>
-    t.nama.toLowerCase().includes(therapistSearchTerm.toLowerCase())
+  const filteredBarbers = barbers.filter(t =>
+    t.nama.toLowerCase().includes(barberSearchTerm.toLowerCase())
   );
 
   return (
@@ -263,15 +272,16 @@ export default function UserManagementView({
             if (activeTab === 'staff') {
               setIsDrawerOpen(true);
             } else {
-              setEditingTherapist(null);
-              setTherapistNameInput('');
-              setIsTherapistDrawerOpen(true);
+              setEditingBarber(null);
+              setBarberNameInput('');
+              setBarberCommissionInput('0');
+              setIsBarberDrawerOpen(true);
             }
           }}
           className="bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer h-9"
         >
           <Plus className="w-4 h-4" />
-          {activeTab === 'staff' ? 'Add Staff Account' : 'Add Therapist'}
+          {activeTab === 'staff' ? 'Add Staff Account' : 'Tambah Kapster'}
         </button>
       </div>
 
@@ -295,10 +305,10 @@ export default function UserManagementView({
           onClick={() => {
             setErrorMsg(null);
             setSuccessMsg(null);
-            setActiveTab('therapists');
+            setActiveTab('barbers');
           }}
           className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-            activeTab === 'therapists'
+            activeTab === 'barbers'
               ? 'border-muted text-muted'
               : 'border-transparent text-zinc-500 hover:text-ink-soft'
           }`}
@@ -448,7 +458,7 @@ export default function UserManagementView({
           </>
         ) : (
           <>
-            {/* Therapist Search Toolbar */}
+            {/* Barber Search Toolbar */}
             <div className="p-4 border-b border-line bg-tint/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative w-full max-w-sm">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">
@@ -456,75 +466,80 @@ export default function UserManagementView({
                 </span>
                 <input 
                   type="text"
-                  placeholder="Cari terapis berdasarkan nama..."
-                  value={therapistSearchTerm}
-                  onChange={(e) => setTherapistSearchTerm(e.target.value)}
+                  placeholder="Cari kapster berdasarkan nama..."
+                  value={barberSearchTerm}
+                  onChange={(e) => setBarberSearchTerm(e.target.value)}
                   className="w-full bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink-soft focus:outline-none focus:border-muted placeholder:text-zinc-350"
                 />
               </div>
               <span className="text-[10px] font-bold text-ink-soft font-mono bg-tint px-3 py-1.5 rounded-xl border border-line/50 flex-shrink-0">
-                Total: {filteredTherapists.length} Terapis Terdaftar
+                Total: {filteredBarbers.length} Kapster Terdaftar
               </span>
             </div>
 
-            {/* Therapist Table list */}
+            {/* Barber Table list */}
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-tint/10 border-b border-line text-zinc-400">
-                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Terapis</th>
+                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Kapster</th>
+                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Komisi</th>
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Status Agenda</th>
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/30">
-                  {filteredTherapists.length > 0 ? (
-                    filteredTherapists.map((therapist) => (
-                      <tr key={therapist.id} className="hover:bg-tint/10 transition-colors">
+                  {filteredBarbers.length > 0 ? (
+                    filteredBarbers.map((barber) => (
+                      <tr key={barber.id} className="hover:bg-tint/10 transition-colors">
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
                             <div className="w-9 h-9 rounded-full bg-tint text-muted border border-line flex items-center justify-center text-xs font-bold shadow-premium-sm">
-                              {therapist.nama.charAt(0).toUpperCase()}
+                              {barber.nama.charAt(0).toUpperCase()}
                             </div>
                             <div>
-                              <p className="text-xs font-bold text-ink-soft">{therapist.nama}</p>
+                              <p className="text-xs font-bold text-ink-soft">{barber.nama}</p>
                             </div>
                           </div>
                         </td>
+                        <td className="py-4 px-6 text-xs font-bold text-ink-soft font-mono" data-testid="barber-commission-rate">
+                          {Number(barber.commission_rate ?? 0)}%
+                        </td>
                         <td className="py-4 px-6">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border ${
-                            therapist.is_active ? 'bg-[#EDF6F2] text-[#244A3A] border-[#D2E3DB]' : 'bg-rose-50 text-rose-700 border-rose-200'
+                            barber.is_active ? 'bg-[#EDF6F2] text-[#244A3A] border-[#D2E3DB]' : 'bg-rose-50 text-rose-700 border-rose-200'
                           }`}>
-                            {therapist.is_active ? 'Aktif' : 'Nonaktif'}
+                            {barber.is_active ? 'Aktif' : 'Nonaktif'}
                           </span>
                         </td>
                         <td className="py-4 px-6 text-right">
                           <div className="flex items-center justify-end gap-3.5">
                             <button
                               onClick={() => {
-                                setEditingTherapist(therapist);
-                                setTherapistNameInput(therapist.nama);
+                                setEditingBarber(barber);
+                                setBarberNameInput(barber.nama);
+                                setBarberCommissionInput(String(Number(barber.commission_rate ?? 0)));
                                 setErrorMsg(null);
                                 setSuccessMsg(null);
-                                setIsTherapistDrawerOpen(true);
+                                setIsBarberDrawerOpen(true);
                               }}
                               className="text-stone-500 hover:text-ink-soft flex items-center gap-1 text-xs font-bold bg-transparent border-none cursor-pointer"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
-                              Edit Nama
+                              Edit
                             </button>
                             <button
-                              onClick={() => handleToggleTherapistActive(therapist)}
+                              onClick={() => handleToggleBarberActive(barber)}
                               disabled={actionLoading !== null}
                               className={`px-2.5 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 bg-transparent border-none ${
-                                therapist.is_active
+                                barber.is_active
                                   ? 'text-rose-600 hover:text-[#C85C5C]'
                                   : 'text-emerald-600 hover:text-emerald-800'
                               }`}
                             >
-                              {actionLoading === therapist.id ? (
+                              {actionLoading === barber.id ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : therapist.is_active ? (
+                              ) : barber.is_active ? (
                                 <>
                                   <UserX className="w-3.5 h-3.5" />
                                   Deactivate
@@ -543,7 +558,7 @@ export default function UserManagementView({
                   ) : (
                     <tr>
                       <td colSpan={3} className="py-8 text-center text-xs text-zinc-400 font-semibold">
-                        Tidak ditemukan hasil terapis yang cocok dengan pencarian.
+                        Tidak ditemukan hasil kapster yang cocok dengan pencarian.
                       </td>
                     </tr>
                   )}
@@ -706,12 +721,12 @@ export default function UserManagementView({
         </div>
       )}
 
-      {/* Therapist Side-Drawer Overlay */}
-      {isTherapistDrawerOpen && (
+      {/* Barber Side-Drawer Overlay */}
+      {isBarberDrawerOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div 
             className="absolute inset-0 bg-stone-900/20 backdrop-blur-xs transition-opacity" 
-            onClick={() => setIsTherapistDrawerOpen(false)}
+            onClick={() => setIsBarberDrawerOpen(false)}
           />
 
           <div className="relative w-full max-w-[460px] h-full bg-white shadow-premium-lg flex flex-col border-l border-line rounded-l-3xl overflow-hidden">
@@ -719,10 +734,10 @@ export default function UserManagementView({
             <div className="px-8 py-6 border-b border-line flex justify-between items-center bg-tint/20">
               <h3 className="text-base font-bold text-ink-soft flex items-center gap-2">
                 <User className="w-5 h-5 text-muted" />
-                {editingTherapist ? 'Edit Therapist Name' : 'Register Therapist'}
+                {editingBarber ? 'Ubah Kapster' : 'Daftarkan Kapster'}
               </h3>
               <button 
-                onClick={() => setIsTherapistDrawerOpen(false)}
+                onClick={() => setIsBarberDrawerOpen(false)}
                 className="text-zinc-400 hover:text-ink-soft p-1.5 rounded-full hover:bg-tint transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -730,25 +745,48 @@ export default function UserManagementView({
             </div>
 
             {/* Form */}
-            <form onSubmit={handleTherapistSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
+            <form onSubmit={handleBarberSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
                 <p className="text-xs font-semibold text-zinc-500">
-                  {editingTherapist 
-                    ? 'Ubah nama terapis untuk ditampilkan pada jadwal booking dan struk thermal.' 
-                    : 'Daftarkan terapis baru untuk penjadwalan layanan barbershop.'}
+                  {editingBarber 
+                    ? 'Ubah nama kapster untuk ditampilkan pada jadwal booking dan struk thermal.' 
+                    : 'Daftarkan kapster baru untuk penjadwalan layanan barbershop.'}
                 </p>
 
                 {/* Nama Lengkap */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-ink-soft uppercase tracking-wider">Nama Terapis *</label>
+                  <label className="block text-[10px] font-bold text-ink-soft uppercase tracking-wider">Nama Kapster *</label>
                   <input 
                     type="text" 
                     required
-                    value={therapistNameInput}
-                    onChange={(e) => setTherapistNameInput(e.target.value)}
+                    value={barberNameInput}
+                    onChange={(e) => setBarberNameInput(e.target.value)}
                     placeholder="Contoh: Aiko"
                     className="w-full px-4 py-3 bg-tint-soft border border-line rounded-xl text-xs font-semibold text-ink-soft focus:outline-none focus:ring-2 focus:ring-muted/20 focus:border-muted shadow-premium-sm transition-all"
                   />
+                </div>
+
+                {/* Komisi */}
+                <div className="space-y-1.5">
+                  <label htmlFor="barber-commission" className="block text-[10px] font-bold text-ink-soft uppercase tracking-wider">Komisi (%) *</label>
+                  <div className="relative">
+                    <input
+                      id="barber-commission"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={100}
+                      step="0.5"
+                      required
+                      value={barberCommissionInput}
+                      onChange={(e) => setBarberCommissionInput(e.target.value)}
+                      className="w-full h-12 pl-4 pr-10 bg-tint-soft border border-line rounded-xl text-xs font-semibold text-ink-soft focus:outline-none focus:ring-2 focus:ring-muted/20 focus:border-muted shadow-premium-sm transition-all"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-muted">%</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-500">
+                    Dihitung dari harga layanan × qty sebelum diskon. Perubahan persen hanya berlaku untuk transaksi berikutnya.
+                  </p>
                 </div>
               </div>
 
@@ -756,23 +794,23 @@ export default function UserManagementView({
               <div className="px-8 py-6 border-t border-line bg-tint/20 flex justify-end gap-3.5">
                 <button 
                   type="button"
-                  onClick={() => setIsTherapistDrawerOpen(false)}
+                  onClick={() => setIsBarberDrawerOpen(false)}
                   className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-500 border border-line hover:bg-zinc-100 transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
-                  disabled={actionLoading === 'therapist-submit'}
+                  disabled={actionLoading === 'barber-submit'}
                   className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer bg-muted hover:bg-ink-soft shadow-premium-sm hover:shadow-premium-md"
                 >
-                  {actionLoading === 'therapist-submit' ? (
+                  {actionLoading === 'barber-submit' ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />
                       Menyimpan...
                     </>
                   ) : (
-                    'Simpan Terapis'
+                    'Simpan Kapster'
                   )}
                 </button>
               </div>

@@ -129,7 +129,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
           <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Manage treatment details, categories, durations, and price policies.</p>
         </div>
 
-        {userRole !== 'Terapis' ? (
+        {userRole !== 'Kapster' ? (
           <button 
             onClick={handleOpenDrawer}
             className="flex items-center gap-1.5 px-4 py-2 bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer h-9"
@@ -139,7 +139,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
           </button>
         ) : (
           <div className="text-[10px] bg-zinc-100 text-zinc-400 border border-zinc-200 px-3 py-2 rounded-xl font-bold opacity-60 self-end">
-            Catalog locked (Terapis Mode)
+            Catalog locked (Kapster Mode)
           </div>
         )}
       </div>
@@ -192,7 +192,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                   {treatment.kategori}
                 </span>
 
-                {userRole !== 'Terapis' && (
+                {userRole !== 'Kapster' && (
                   <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 transition-opacity">
                     <button 
                       onClick={() => onDeleteTreatment(treatment.id)}

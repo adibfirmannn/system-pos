@@ -227,7 +227,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
           ) : (
             <div className="bg-zinc-100 text-zinc-400 border border-zinc-200 px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 select-none opacity-60">
               <Plus className="w-4 h-4 line-through" />
-              Registration Restricted (Terapis Mode)
+              Registration Restricted (Kapster Mode)
             </div>
           )}
         </div>

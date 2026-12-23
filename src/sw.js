@@ -233,7 +233,7 @@ async function backgroundSyncFlush() {
         const bodyObj = {
           id: mut.payload.id,
           customer_id: mut.payload.customer_id || '00000000-0000-0000-0000-000000000000',
-          therapist_id: mut.payload.therapist_id,
+          barber_id: mut.payload.barber_id,
           service_id: (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000') 
             ? mut.payload.service_id 
             : '11111111-1111-1111-1111-111111111111',
@@ -364,10 +364,12 @@ async function backgroundSyncFlush() {
             transaction_id: mut.payload.id,
             service_id: item.service_id,
             price_at_sale: item.harga_jual,
-            quantity: Math.max(1, Number(item.quantity) || 1)
+            quantity: Math.max(1, Number(item.quantity) || 1),
+            barber_id: item.barber_id || null
           }));
 
-          const itemResponse = await fetch(`${supabaseUrl}/rest/v1/transaction_items?on_conflict=transaction_id,service_id`, {
+          // Unik per (transaksi, layanan, kapster) — lihat migration 20261223000004
+          const itemResponse = await fetch(`${supabaseUrl}/rest/v1/transaction_items?on_conflict=transaction_id,service_id,barber_id`, {
             method: 'POST',
             headers: {
               ...headers,
@@ -416,6 +418,46 @@ async function backgroundSyncFlush() {
         if (!response.ok) {
           const errBody = await response.text().catch(() => response.statusText);
           throw new Error(`Transaction update failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'CREATE_BARBER') {
+        // Kapster baru (upsert by id) — payload sama dengan syncEngine.js
+        response = await fetch(`${supabaseUrl}/rest/v1/barbers`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            id: mut.payload.id,
+            nama: mut.payload.nama,
+            is_active: Boolean(mut.payload.is_active ?? true),
+            commission_rate: Number(mut.payload.commission_rate ?? 0),
+            created_at: mut.payload.created_at || new Date().toISOString()
+          })
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Barber upsert failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'UPDATE_BARBER') {
+        // Hanya kirim kolom yang memang diubah
+        const barberUpdates = {};
+        for (const key of ['nama', 'is_active', 'commission_rate']) {
+          if (mut.payload[key] !== undefined) barberUpdates[key] = mut.payload[key];
+        }
+        response = await fetch(`${supabaseUrl}/rest/v1/barbers?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(barberUpdates)
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Barber update failed [${response.status}]: ${errBody}`);
         }
       }
 

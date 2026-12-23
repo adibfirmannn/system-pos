@@ -1,7 +1,8 @@
 import { SHOP_PROFILE, PAYMENT_METHOD_LABEL } from '../../config/shopProfile';
 import React from 'react';
 import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw } from 'lucide-react';
-import { CartItem, Customer, Discount, CashShift } from '../../types';
+import { CartItem, Customer, Discount, CashShift, Barber } from '../../types';
+import { cartLineKey } from '../../utils/cartLines';
 
 interface ReceiptModalProps {
   isOpen: boolean;
@@ -27,6 +28,8 @@ interface ReceiptModalProps {
   isVoiding: boolean;
   transactionId?: string | null;
   transactionAt?: string | null;
+  /** Untuk menampilkan nama kapster per layanan di nota */
+  barbers?: Barber[];
 }
 
 export default function ReceiptModal({
@@ -41,6 +44,7 @@ export default function ReceiptModal({
   offlineVerificationMode,
   senderName,
   cart,
+  barbers = [],
   subtotal,
   discountAmount,
   activeDiscount,
@@ -205,12 +209,19 @@ export default function ReceiptModal({
               </thead>
               <tbody className="divide-y divide-zinc-200">
                 {cart.map((item, idx) => (
-                  <tr key={item.treatment.id} className={idx % 2 === 1 ? 'bg-zinc-50' : ''}>
+                  <tr key={cartLineKey(item)} className={idx % 2 === 1 ? 'bg-zinc-50' : ''}>
                     {/* Layanan Name with Sparkle Icon */}
                     <td className="py-1 text-left align-top" style={{ width: '105px', paddingLeft: '1px' }}>
                       <div className="flex items-start gap-1 pr-0.5">
                         <Sparkle className="w-2 h-2 text-zinc-700 shrink-0 mt-0.5" />
-                        <span className="leading-tight break-words font-medium">{item.treatment.nama_layanan}</span>
+                        <span className="leading-tight break-words font-medium">
+                          {item.treatment.nama_layanan}
+                          {item.barberId && (
+                            <span className="block text-[8px] text-zinc-500 font-normal" data-testid="receipt-line-barber">
+                              Kapster: {barbers.find((b) => b.id === item.barberId)?.nama ?? '-'}
+                            </span>
+                          )}
+                        </span>
                       </div>
                     </td>
                     {/* Qty */}

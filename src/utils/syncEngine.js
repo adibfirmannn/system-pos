@@ -151,10 +151,28 @@ function setupWebKitFallback() {
   });
 }
 
+// Antrean lama (sebelum rename terapis -> kapster, migration 20261223000003)
+// masih bisa memakai nama tipe/kolom lama. Samakan ke nama baru sebelum replay.
+const LEGACY_MUTATION_TYPES = {
+  CREATE_THERAPIST: 'CREATE_BARBER',
+  UPDATE_THERAPIST: 'UPDATE_BARBER',
+};
+
+export function normalizeLegacyMutation(m) {
+  const type = LEGACY_MUTATION_TYPES[m.type] || m.type;
+  let payload = m.payload;
+  if (payload && payload.therapist_id !== undefined && payload.barber_id === undefined) {
+    const { therapist_id, ...rest } = payload;
+    payload = { ...rest, barber_id: therapist_id };
+  }
+  return type === m.type && payload === m.payload ? m : { ...m, type, payload };
+}
+
 // Batch Coalescing Algorithm to optimize mutations and prevent N+1 conflicts
-export function batchCoalesceMutations(mutations) {
+export function batchCoalesceMutations(rawMutations) {
   const coalescedMap = new Map();
   const listToKeep = [];
+  const mutations = rawMutations.map(normalizeLegacyMutation);
 
   for (const m of mutations) {
     // Unique identifier based on type + entity id
@@ -183,9 +201,9 @@ export function batchCoalesceMutations(mutations) {
   // Sort mutations to enforce logical foreign key dependency safety
   // Rule: Shifts and Customers/Services always first, Transactions before Close Shift!
   return finalMutations.sort((a, b) => {
-    // 1. Shifts, Customers/Services, and Therapists always first
-    const isParentA = a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'CREATE_THERAPIST';
-    const isParentB = b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'CREATE_THERAPIST';
+    // 1. Shifts, Customers/Services, and Barbers always first
+    const isParentA = a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'CREATE_BARBER';
+    const isParentB = b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'CREATE_BARBER';
     
     if (isParentA && !isParentB) return -1;
     if (isParentB && !isParentA) return 1;
@@ -567,7 +585,7 @@ async function doFlushMutationQueue() {
         const payload = {
           id: mut.payload.id,
           customer_id: mut.payload.customer_id || '00000000-0000-0000-0000-000000000000',
-          therapist_id: mut.payload.therapist_id,
+          barber_id: mut.payload.barber_id,
           service_id: (mut.payload.service_id && mut.payload.service_id !== '00000000-0000-0000-0000-000000000000') 
             ? mut.payload.service_id 
             : '11111111-1111-1111-1111-111111111111',
@@ -661,11 +679,13 @@ async function doFlushMutationQueue() {
             transaction_id: mut.payload.id,
             service_id: item.service_id,
             price_at_sale: item.harga_jual,
-            quantity: Math.max(1, Number(item.quantity) || 1)
+            quantity: Math.max(1, Number(item.quantity) || 1),
+            barber_id: item.barber_id || null
           }));
+          // Unik per (transaksi, layanan, kapster) — lihat migration 20261223000004
           const itemsQuery = supabase
             .from('transaction_items')
-            .upsert(itemsToUpsert, { onConflict: 'transaction_id,service_id' });
+            .upsert(itemsToUpsert, { onConflict: 'transaction_id,service_id,barber_id' });
           itemsQuery.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
           const { error: itemsErr, status: itemsStatus } = await itemsQuery;
           if (itemsErr) stepError = { error: itemsErr, status: itemsStatus };
@@ -760,13 +780,14 @@ async function doFlushMutationQueue() {
           json: async () => error ? error : data,
           text: async () => JSON.stringify(error || data)
         };
-      } else if (mut.type === 'CREATE_THERAPIST') {
+      } else if (mut.type === 'CREATE_BARBER') {
         const query = supabase
-          .from('therapists')
+          .from('barbers')
           .upsert({
             id: mut.payload.id,
             nama: mut.payload.nama,
             is_active: Boolean(mut.payload.is_active ?? true),
+            commission_rate: Number(mut.payload.commission_rate ?? 0),
             created_at: mut.payload.created_at || new Date().toISOString()
           })
           .select();
@@ -779,12 +800,13 @@ async function doFlushMutationQueue() {
           json: async () => error ? error : data,
           text: async () => JSON.stringify(error || data)
         };
-      } else if (mut.type === 'UPDATE_THERAPIST') {
+      } else if (mut.type === 'UPDATE_BARBER') {
         const query = supabase
-          .from('therapists')
+          .from('barbers')
           .update({
             nama: mut.payload.nama,
-            is_active: mut.payload.is_active
+            is_active: mut.payload.is_active,
+            commission_rate: mut.payload.commission_rate
           })
           .eq('id', mut.payload.id)
           .select();

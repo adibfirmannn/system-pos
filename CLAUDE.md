@@ -60,7 +60,7 @@ Pola tulis data:
 2. Offline **atau** tulis online gagal → `safeAddToQueue({ type, payload })`.
 3. `syncEngine` replay antrean saat online dengan urutan dependensi (shift/pelanggan/layanan dulu, transaksi, tutup shift terakhir). Gagal ≥5x atau ditolak server → **karantina**.
 
-Tipe mutasi: `CREATE_TRANSACTION`, `UPDATE_TRANSACTION`, `CREATE_CASH_SHIFT`, `CLOSE_CASH_SHIFT`, `CREATE_CUSTOMER`, `UPDATE_CUSTOMER`, `DELETE_CUSTOMER`, `ADD_CUSTOMER_VISIT`, `CREATE_SERVICE`, `CREATE_THERAPIST`, `UPDATE_THERAPIST`, `CREATE_APPOINTMENT`, `UPDATE_APPOINTMENT`. Tipe baru wajib ditangani di **tiga tempat** dengan payload yang sama: jalur online di komponen, replay di `syncEngine.js` (supabase-js), dan replay background sync di `src/sw.js` (REST langsung). Replay `CREATE_TRANSACTION` idempotent: upsert `Draft` (`ignoreDuplicates`) → upsert item (`on_conflict=transaction_id,service_id`) → update ke `Done` hanya jika masih `Draft`.
+Tipe mutasi: `CREATE_TRANSACTION`, `UPDATE_TRANSACTION`, `CREATE_CASH_SHIFT`, `CLOSE_CASH_SHIFT`, `CREATE_CUSTOMER`, `UPDATE_CUSTOMER`, `DELETE_CUSTOMER`, `ADD_CUSTOMER_VISIT`, `CREATE_SERVICE`, `CREATE_BARBER`, `UPDATE_BARBER`, `CREATE_APPOINTMENT`, `UPDATE_APPOINTMENT`. Nama lama `CREATE_THERAPIST`/`UPDATE_THERAPIST` dan `therapist_id` di antrean lama dinormalisasi di `batchCoalesceMutations`. Catatan: `sw.js` belum menangani semua tipe (mis. shift dan pelanggan); tipe yang tidak ditangani diam saja di antrean saat service worker aktif. Tipe baru wajib ditangani di **tiga tempat** dengan payload yang sama: jalur online di komponen, replay di `syncEngine.js` (supabase-js), dan replay background sync di `src/sw.js` (REST langsung). Replay `CREATE_TRANSACTION` idempotent: upsert `Draft` (`ignoreDuplicates`) → upsert item (`on_conflict=transaction_id,service_id,barber_id`) → update ke `Done` hanya jika masih `Draft`.
 
 Akibatnya **error tulis online sering tidak terlihat** — payload yang ditolak Supabase diam-diam masuk antrean lalu gagal terus. Saat menguji fitur tulis, cek network/console, jangan cuma lihat UI.
 
@@ -144,8 +144,11 @@ Skema lengkap di `docs/database/schema.dbml` (12 tabel). Cek di sana sebelum men
 
 **Migration baru:** nama `YYYYMMDDHHMMSS_deskripsi.sql`, bungkus `BEGIN; ... COMMIT;`, idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`). RPC baru: tentukan `SECURITY INVOKER`/`DEFINER` dengan sengaja, set `search_path`, `GRANT EXECUTE` ke `authenticated` saja. Setelah skema berubah, perbarui `docs/database/schema.dbml`.
 
+**Istilah:** di DB `barbers` / `barber_id` = **Kapster** di layar. Store IndexedDB tetap bernama `LOCAL_THERAPIST_CACHE` (sengaja tidak di-rename, butuh upgrade versi IDB).
+
 **Business rules:**
 - Total transaksi dihitung ulang di server oleh trigger `fn_recalculate_and_validate_transaction_total` (harga dari `services`) saat status jadi `Done`. Pola checkout online: insert `Draft` → insert `transaction_items` → update `Done`.
+- Komisi kapster (G-03): setiap item layanan wajib punya kapster sebelum checkout. Trigger `fn_calculate_item_commission` meng-snapshot `barbers.commission_rate` ke item saat ditulis dan menghitung `commission_amount` = `harga_jual × quantity × rate / 100` (sebelum diskon nota). Ubah persen kapster tidak mengubah transaksi lama. Satu item unik per (transaksi, layanan, kapster).
 - Transaksi tidak pernah dihapus — pembatalan lewat status `Voided` (+ `voided_by`, `voided_at`, `void_reason`).
 - Idempotency: transaksi dari antrean offline di-upsert berdasarkan id dari client (last-write-wins), supaya replay tidak menggandakan.
 
