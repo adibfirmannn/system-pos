@@ -78,4 +78,4 @@ BEGIN
   
   -- If update is ignored due to older/identical timestamp, exits successfully with 0 rows affected.
 END;
-$$ LANGUAGE plpgsql;
+$$;

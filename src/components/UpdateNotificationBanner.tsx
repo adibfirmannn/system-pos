@@ -8,7 +8,7 @@ export default function UpdateNotificationBanner() {
   if (!needRefresh) return null;
 
   return (
-    <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-[#6B3A44] text-[#FAF6F6] px-6 py-4 rounded-xl shadow-2xl flex items-center gap-4 z-[9999] max-w-[90vw] animate-in slide-in-from-bottom-5">
+    <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-ink-soft text-tint-soft px-6 py-4 rounded-xl shadow-2xl flex items-center gap-4 z-[9999] max-w-[90vw] animate-in slide-in-from-bottom-5">
       <div className="flex-1 text-sm font-medium">
         <span className="font-semibold flex items-center gap-2 mb-1">
           <RefreshCw className="w-4 h-4 animate-spin-slow" />
@@ -19,7 +19,7 @@ export default function UpdateNotificationBanner() {
       <div className="flex items-center gap-2">
         <button
           onClick={triggerUpdate}
-          className="bg-[#D98897] hover:bg-[#D98897]/90 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-md transition-colors whitespace-nowrap"
+          className="bg-muted hover:bg-muted/90 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-md transition-colors whitespace-nowrap"
         >
           Perbarui Aplikasi
         </button>

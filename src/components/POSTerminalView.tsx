@@ -726,9 +726,9 @@ export default function POSTerminalView({
   if (isShiftLoading) {
     return (
       <div className="flex-1 flex items-center justify-center h-full bg-[#FAFAFA]">
-        <div className="flex flex-col items-center gap-3 text-[#F9A8BF]">
-          <RefreshCw className="w-7 h-7 animate-spin text-[#F7477B]" />
-          <p className="text-xs font-bold text-[#C0365A]">Memuat sesi shift...</p>
+        <div className="flex flex-col items-center gap-3 text-accent">
+          <RefreshCw className="w-7 h-7 animate-spin text-secondary" />
+          <p className="text-xs font-bold text-primary">Memuat sesi shift...</p>
         </div>
       </div>
     );
@@ -738,12 +738,12 @@ export default function POSTerminalView({
   if (!activeShift) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 h-full max-w-[1280px] mx-auto w-full font-sans bg-[#FAFAFA]">
-        <div className="max-w-md w-full bg-white p-8 rounded-3xl shadow-[0_16px_48px_rgba(247,71,123,0.12)] border border-[#FFE4EC] text-center space-y-6">
-          <div className="w-16 h-16 bg-[#F7477B] rounded-2xl flex items-center justify-center mx-auto text-white mb-2 shadow-[0_8px_24px_rgba(247,71,123,0.35)]">
+        <div className="max-w-md w-full bg-white p-8 rounded-3xl shadow-[0_16px_48px_rgba(0,0,0,0.12)] border border-line text-center space-y-6">
+          <div className="w-16 h-16 bg-secondary rounded-2xl flex items-center justify-center mx-auto text-white mb-2 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
             <Banknote className="w-7 h-7" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-[#C0365A]">Buka Shift Kasir</h2>
+            <h2 className="text-lg font-extrabold text-primary">Buka Shift Kasir</h2>
             <p className="text-xs text-gray-500 font-medium leading-relaxed mt-2">
               Deklarasikan identitas kasir bertugas dan saldo kas awal laci sebelum melayani transaksi penjualan.
             </p>
@@ -760,10 +760,10 @@ export default function POSTerminalView({
               value={operatorNameInput}
               onChange={(e) => setOperatorNameInput(e.target.value)}
               placeholder="Masukkan nama operator..."
-              className={`w-full bg-[#FFF7FA] border rounded-xl py-3.5 px-4 text-xs font-semibold text-gray-800 focus:outline-none focus:border-[#F7477B] focus:ring-2 focus:ring-[rgba(247,71,123,0.12)] transition-all ${
+              className={`w-full bg-tint-soft border rounded-xl py-3.5 px-4 text-xs font-semibold text-gray-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.12)] transition-all ${
                 operatorNameInput.length > 0 && !isOperatorNameValid
                   ? 'border-red-400'
-                  : 'border-[#FFE4EC]'
+                  : 'border-line'
               }`}
             />
             {operatorNameInput.length > 0 && !isOperatorNameValid && (
@@ -777,14 +777,14 @@ export default function POSTerminalView({
           <div className="space-y-2 text-left">
             <label className="text-[10px] font-bold uppercase tracking-wider text-gray-700">Saldo Awal Kas Laci</label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#F7477B]">Rp</span>
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-secondary">Rp</span>
               <input
                 type="number"
                 id="starting-cash-input"
                 value={startingCashInput}
                 onChange={(e) => setStartingCashInput(e.target.value)}
                 placeholder="0"
-                className="w-full bg-[#FFF7FA] border border-[#FFE4EC] rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-gray-800 focus:outline-none focus:border-[#F7477B] focus:ring-2 focus:ring-[rgba(247,71,123,0.12)] transition-all"
+                className="w-full bg-tint-soft border border-line rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-gray-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.12)] transition-all"
               />
             </div>
           </div>
@@ -793,7 +793,7 @@ export default function POSTerminalView({
             onClick={handleOpenShift}
             disabled={!isOpenShiftReady}
             id="open-shift-btn"
-            className="w-full bg-[#F7477B] text-white font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-[#C0365A] shadow-[0_4px_20px_rgba(247,71,123,0.35)] hover:shadow-[0_6px_28px_rgba(247,71,123,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
+            className="w-full bg-secondary text-white font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-primary shadow-[0_4px_20px_rgba(0,0,0,0.35)] hover:shadow-[0_6px_28px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
           >
             Buka Shift &amp; Jualan
           </button>
@@ -912,14 +912,14 @@ export default function POSTerminalView({
           <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-fade-in">
             <div className="absolute inset-0" onClick={() => setIsMobileCartOpen(false)} />
             <div className="relative bg-white rounded-t-3xl shadow-2xl flex flex-col h-[85vh] z-50">
-              <div className="px-6 py-4 border-b border-[#FFE4EC] flex justify-between items-center flex-shrink-0 bg-[#FFF7FA] rounded-t-3xl">
+              <div className="px-6 py-4 border-b border-line flex justify-between items-center flex-shrink-0 bg-tint-soft rounded-t-3xl">
                 <div>
-                  <h3 className="text-sm font-bold text-[#6B3A44] uppercase tracking-wider">Keranjang Belanja</h3>
+                  <h3 className="text-sm font-bold text-ink-soft uppercase tracking-wider">Keranjang Belanja</h3>
                   <span className="text-[10px] text-zinc-400">Total: {cart.length} item layanan</span>
                 </div>
                 <button 
                   onClick={() => setIsMobileCartOpen(false)} 
-                  className="text-zinc-400 hover:text-[#6B3A44] font-bold p-1 bg-white border border-[#FFE4EC] rounded-full w-8 h-8 flex items-center justify-center shadow-sm cursor-pointer"
+                  className="text-zinc-400 hover:text-ink-soft font-bold p-1 bg-white border border-line rounded-full w-8 h-8 flex items-center justify-center shadow-sm cursor-pointer"
                 >
                   ✕
                 </button>
@@ -965,7 +965,7 @@ export default function POSTerminalView({
       {isMobile && cart.length > 0 && !isMobileCartOpen && (
         <button 
           onClick={() => setIsMobileCartOpen(true)}
-          className="fixed bottom-20 right-5 z-40 bg-gradient-to-r from-[#F7477B] to-[#C0365A] text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
+          className="fixed bottom-20 right-5 z-40 bg-gradient-to-r from-secondary to-primary text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
@@ -1017,10 +1017,10 @@ export default function POSTerminalView({
       {/* Close Shift Confirmation overlay */}
       {isCloseShiftModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#261C1D]/40 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
-          <div className="relative bg-white text-[#6B3A44] max-w-sm w-full rounded-3xl p-6 shadow-premium-lg border border-[#F5E1E4] anim-zoom-in">
-            <h3 className="text-base font-bold text-[#6B3A44] mb-2 flex items-center gap-2">
-              <Banknote className="w-5 h-5 text-[#D98897]" />
+          <div className="absolute inset-0 bg-ink/40 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
+          <div className="relative bg-white text-ink-soft max-w-sm w-full rounded-3xl p-6 shadow-premium-lg border border-line anim-zoom-in">
+            <h3 className="text-base font-bold text-ink-soft mb-2 flex items-center gap-2">
+              <Banknote className="w-5 h-5 text-muted" />
               Tutup Shift Harian
             </h3>
             <p className="text-xs text-zinc-500 font-semibold mb-5">
@@ -1028,15 +1028,15 @@ export default function POSTerminalView({
             </p>
 
             <div className="space-y-2 text-left mb-6">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[#6B3A44]">Saldo Fisik Kas Riil</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">Saldo Fisik Kas Riil</label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6B3A44]/75">Rp</span>
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-ink-soft/75">Rp</span>
                 <input
                   type="number"
                   value={actualCashInput}
                   onChange={(e) => setActualCashInput(e.target.value)}
                   placeholder="0"
-                  className="w-full bg-[#FAF3F4] border border-[#F5E1E4] rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-[#6B3A44] focus:outline-none focus:border-[#D98897] transition-all"
+                  className="w-full bg-tint border border-line rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-ink-soft focus:outline-none focus:border-muted transition-all"
                 />
               </div>
             </div>
@@ -1044,7 +1044,7 @@ export default function POSTerminalView({
             <div className="flex gap-3 font-sans">
               <button
                 onClick={() => setIsCloseShiftModalOpen(false)}
-                className="flex-1 bg-white border border-[#F5E1E4] text-[#6B3A44] font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-[#FAF3F4]/50 transition-colors cursor-pointer"
+                className="flex-1 bg-white border border-line text-ink-soft font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-tint/50 transition-colors cursor-pointer"
               >
                 Batal
               </button>

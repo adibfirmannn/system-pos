@@ -169,15 +169,15 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
   };
 
   return (
-    <div className="bg-white border border-[#F5E1E4] rounded-2xl shadow-premium-md overflow-hidden flex flex-col font-sans">
+    <div className="bg-white border border-line rounded-2xl shadow-premium-md overflow-hidden flex flex-col font-sans">
       {/* Header */}
-      <div className="bg-white border-b border-[#F5E1E4]/60 px-6 py-4.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white border-b border-line/60 px-6 py-4.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#FFF0F2] flex items-center justify-center text-[#D98897]">
+          <div className="w-10 h-10 rounded-xl bg-tint flex items-center justify-center text-muted">
             <Database className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-[#6B3A44] uppercase tracking-wider">Queue Inspector</h3>
+            <h3 className="text-sm font-bold text-ink-soft uppercase tracking-wider">Queue Inspector</h3>
             <p className="text-[11px] text-zinc-500 font-semibold mt-0.5">Offline-first sync buffer controls and latency diagnostics.</p>
           </div>
         </div>
@@ -193,7 +193,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
             <button
               onClick={handleForceSync}
               disabled={loading || activeQueue.length === 0}
-              className={`px-4 py-2 bg-[#FAF3F4] text-[#D98897] border border-[#F5E1E4] hover:bg-[#D98897] hover:text-white disabled:opacity-55 transition-all rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-premium-sm`}
+              className={`px-4 py-2 bg-tint text-muted border border-line hover:bg-muted hover:text-white disabled:opacity-55 transition-all rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-premium-sm`}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Force Sync
@@ -203,19 +203,19 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-[#F5E1E4]/50 bg-[#FAF3F4]/20 px-4">
+      <div className="flex border-b border-line/50 bg-tint/20 px-4">
         <button
           onClick={() => setActiveTab('active')}
           className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
             activeTab === 'active' 
-              ? 'border-[#D98897] text-[#D98897]' 
-              : 'border-transparent text-zinc-400 hover:text-[#D98897]'
+              ? 'border-muted text-muted' 
+              : 'border-transparent text-zinc-400 hover:text-muted'
           }`}
         >
           <Database className="w-3.5 h-3.5" />
           Active Buffer
           <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
-            activeQueue.length > 0 ? 'bg-[#D98897] text-white' : 'bg-zinc-150 text-zinc-500 bg-zinc-100'
+            activeQueue.length > 0 ? 'bg-muted text-white' : 'bg-zinc-150 text-zinc-500 bg-zinc-100'
           }`}>
             {activeQueue.length}
           </span>
@@ -225,8 +225,8 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
           onClick={() => setActiveTab('quarantine')}
           className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
             activeTab === 'quarantine' 
-              ? 'border-[#D98897] text-[#D98897]' 
-              : 'border-transparent text-zinc-400 hover:text-[#D98897]'
+              ? 'border-muted text-muted' 
+              : 'border-transparent text-zinc-400 hover:text-muted'
           }`}
         >
           <AlertTriangle className="w-3.5 h-3.5" />
@@ -242,8 +242,8 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
           onClick={() => setActiveTab('metrics')}
           className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
             activeTab === 'metrics' 
-              ? 'border-[#D98897] text-[#D98897]' 
-              : 'border-transparent text-zinc-400 hover:text-[#D98897]'
+              ? 'border-muted text-muted' 
+              : 'border-transparent text-zinc-400 hover:text-muted'
           }`}
         >
           <Activity className="w-3.5 h-3.5" />
@@ -257,10 +257,10 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
         {activeTab === 'active' && (
           <div className="space-y-4">
             {activeQueue.length > 0 ? (
-              <div className="border border-[#F5E1E4] rounded-xl overflow-x-auto overflow-y-auto max-h-80 shadow-premium-sm">
+              <div className="border border-line rounded-xl overflow-x-auto overflow-y-auto max-h-80 shadow-premium-sm">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-[#FAF3F4]/10 border-b border-[#F5E1E4] text-zinc-400 font-bold uppercase tracking-wider text-[9px]">
+                    <tr className="bg-tint/10 border-b border-line text-zinc-400 font-bold uppercase tracking-wider text-[9px]">
                       <th className="p-3">Type</th>
                       <th className="p-3">ID / Queue ID</th>
                       <th className="p-3">Retries</th>
@@ -269,11 +269,11 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                       {userRole === 'Owner/Manager' && <th className="p-3 text-right">Actions</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F5E1E4]/30 text-zinc-500 font-semibold">
+                  <tbody className="divide-y divide-line/30 text-zinc-500 font-semibold">
                     {activeQueue.map((item) => (
-                      <tr key={item.id} className="hover:bg-[#FAF3F4]/10 transition-colors">
+                      <tr key={item.id} className="hover:bg-tint/10 transition-colors">
                         <td className="p-3">
-                          <span className="bg-[#FFF0F2] text-[#6B3A44] border border-[#F2C6CE]/50 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono">
+                          <span className="bg-tint text-ink-soft border border-line-strong/50 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono">
                             {item.type}
                           </span>
                         </td>
@@ -306,9 +306,9 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                 </table>
               </div>
             ) : (
-              <div className="text-center py-12 bg-[#FAF3F4]/10 border border-dashed border-[#F5E1E4] rounded-2xl">
+              <div className="text-center py-12 bg-tint/10 border border-dashed border-line rounded-2xl">
                 <CheckCircle className="w-9 h-9 text-[#4F8A6B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#6B3A44] uppercase tracking-wider">Sync Queue Empty</h4>
+                <h4 className="text-xs font-bold text-ink-soft uppercase tracking-wider">Sync Queue Empty</h4>
                 <p className="text-[11px] text-zinc-400 font-semibold mt-1">All mutations have been synchronized successfully.</p>
               </div>
             )}
@@ -327,7 +327,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                         <span className="bg-rose-100 text-rose-800 border border-rose-200 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono">
                           {item.type}
                         </span>
-                        <span className="text-[9px] font-bold text-[#6B3A44] font-mono">
+                        <span className="text-[9px] font-bold text-ink-soft font-mono">
                           QueueID: {item.queueId.substring(0, 8)}...
                         </span>
                         <span className="text-[9px] font-bold bg-zinc-100 text-zinc-650 px-2 py-0.5 rounded-md border border-zinc-200 font-mono">
@@ -373,9 +373,9 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12 bg-[#FAF3F4]/10 border border-dashed border-[#F5E1E4] rounded-2xl">
+              <div className="text-center py-12 bg-tint/10 border border-dashed border-line rounded-2xl">
                 <CheckCircle className="w-9 h-9 text-[#4F8A6B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#6B3A44] uppercase tracking-wider">DLQ Healthy &amp; Clear</h4>
+                <h4 className="text-xs font-bold text-ink-soft uppercase tracking-wider">DLQ Healthy &amp; Clear</h4>
                 <p className="text-[11px] text-zinc-400 font-semibold mt-1">No transactions have been quarantined. Zero non-transient mutations.</p>
               </div>
             )}
@@ -387,17 +387,17 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
           <div className="space-y-6">
             {/* Counts */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-[#FAF3F4]/10 border border-[#F5E1E4]/60 rounded-xl p-4 text-center shadow-premium-sm">
+              <div className="bg-tint/10 border border-line/60 rounded-xl p-4 text-center shadow-premium-sm">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Sync Attempts</span>
-                <p className="text-lg font-bold text-[#6B3A44] mt-1 font-mono">{metrics?.total_sync_attempts || 0}</p>
+                <p className="text-lg font-bold text-ink-soft mt-1 font-mono">{metrics?.total_sync_attempts || 0}</p>
               </div>
               <div className="bg-[#EDF6F2]/30 border border-[#C2DDD0]/60 rounded-xl p-4 text-center shadow-premium-sm">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#244A3A]">Successful Syncs</span>
                 <p className="text-lg font-bold text-emerald-800 mt-1 font-mono">{metrics?.successful_syncs || 0}</p>
               </div>
-              <div className="bg-[#FFF0F2]/40 border border-[#F2C6CE]/50 rounded-xl p-4 text-center shadow-premium-sm">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B3A44]">Sync Success Rate</span>
-                <p className="text-lg font-bold text-[#D98897] mt-1 font-mono">
+              <div className="bg-tint/40 border border-line-strong/50 rounded-xl p-4 text-center shadow-premium-sm">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">Sync Success Rate</span>
+                <p className="text-lg font-bold text-muted mt-1 font-mono">
                   {getPercent(metrics?.successful_syncs, metrics?.total_sync_attempts)}%
                 </p>
               </div>
@@ -405,8 +405,8 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
             {/* Latency distribution */}
             <div className="space-y-4">
-              <h4 className="text-xs font-bold text-[#6B3A44] uppercase tracking-wider flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-[#D98897]" />
+              <h4 className="text-xs font-bold text-ink-soft uppercase tracking-wider flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-muted" />
                 Latency Distribution Histogram
               </h4>
               
@@ -428,7 +428,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                         <span>{bucket.label}</span>
                         <span className="font-mono text-[11px]">{count} ({percent}%)</span>
                       </div>
-                      <div className="w-full bg-[#FAF3F4]/30 border border-[#F5E1E4]/30 h-2.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-tint/30 border border-line/30 h-2.5 rounded-full overflow-hidden">
                         <div 
                           className={`${bucket.color} h-full transition-all duration-500`}
                           style={{ width: `${percent}%` }}

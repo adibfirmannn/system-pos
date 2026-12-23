@@ -123,16 +123,16 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
   return (
     <div className="space-y-6 font-sans" id="service-catalog-view">
       {/* Header Panel */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-[#F5E1E4]">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-line">
         <div>
-          <h2 className="text-lg font-bold text-[#6B3A44] tracking-tight">Service Catalog</h2>
+          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Service Catalog</h2>
           <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Manage treatment details, categories, durations, and price policies.</p>
         </div>
 
         {userRole !== 'Terapis' ? (
           <button 
             onClick={handleOpenDrawer}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#D98897] text-white hover:bg-[#6B3A44] hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer h-9"
+            className="flex items-center gap-1.5 px-4 py-2 bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer h-9"
           >
             <Plus className="w-4 h-4" />
             Add New Service
@@ -145,15 +145,15 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
       </div>
 
       {/* Nav Tabs & Search bar */}
-      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 border-b border-[#F5E1E4]">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 border-b border-line">
         <div className="flex gap-4 md:gap-6 -mb-[1px] overflow-x-auto w-full md:w-auto">
           {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setActiveCategory(cat)}
               className={`font-bold text-xs pb-3.5 px-2 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
-                activeCategory === cat ? 'text-[#D98897] border-[#D98897]' 
-                  : 'text-zinc-400 border-transparent hover:text-[#D98897]'
+                activeCategory === cat ? 'text-muted border-muted' 
+                  : 'text-zinc-400 border-transparent hover:text-muted'
               }`}
             >
               {cat}
@@ -162,13 +162,13 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
         </div>
 
         <div className="relative w-full md:w-64 pb-2.5 md:pb-0">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D98897] w-3.5 h-3.5" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted w-3.5 h-3.5" />
           <input 
             type="text"
             placeholder="Cari layanan..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-white border border-[#F5E1E4] rounded-xl py-2 pl-9 pr-4 text-xs font-semibold focus:outline-none focus:border-[#D98897] text-[#6B3A44] placeholder:text-zinc-300"
+            className="w-full bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold focus:outline-none focus:border-muted text-ink-soft placeholder:text-zinc-300"
           />
         </div>
       </div>
@@ -178,15 +178,15 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
         {filteredTreatments.map((treatment) => (
           <div 
             key={treatment.id} 
-            className="bg-white border border-[#F5E1E4] rounded-2xl p-6 shadow-premium-sm hover:shadow-premium-md hover:scale-[1.01] transition-all duration-300 relative overflow-hidden group flex flex-col justify-between"
+            className="bg-white border border-line rounded-2xl p-6 shadow-premium-sm hover:shadow-premium-md hover:scale-[1.01] transition-all duration-300 relative overflow-hidden group flex flex-col justify-between"
           >
             <div>
               <div className="flex justify-between items-start mb-4">
                 <span className={`px-2.5 py-1 rounded-md text-[9px] font-bold tracking-wider uppercase border ${
                   treatment.kategori === 'Hair Care' 
-                    ? 'bg-[#FFF0F2] text-[#6B3A44] border-[#F2C6CE]/50' 
+                    ? 'bg-tint text-ink-soft border-line-strong/50' 
                     : treatment.kategori === 'Reflexology' 
-                    ? 'bg-[#FAF3F4] text-[#6B3A44] border-[#F5E1E4]/50' 
+                    ? 'bg-tint text-ink-soft border-line/50' 
                     : 'bg-emerald-50 text-emerald-800 border-emerald-250'
                 }`}>
                   {treatment.kategori}
@@ -205,12 +205,12 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                 )}
               </div>
 
-              <h3 className="text-sm font-bold text-[#6B3A44] mb-2">{treatment.nama_layanan}</h3>
+              <h3 className="text-sm font-bold text-ink-soft mb-2">{treatment.nama_layanan}</h3>
               <p className="text-xs text-zinc-500 mb-4 leading-relaxed font-semibold">{treatment.description}</p>
             </div>
 
-            <div className="flex items-center justify-between border-t border-[#F5E1E4]/60 pt-4.5 mt-4">
-              <span className="text-xs font-bold text-[#D98897] font-mono bg-[#FFF0F2] px-2.5 py-1 rounded-md border border-[#F2C6CE]/30">
+            <div className="flex items-center justify-between border-t border-line/60 pt-4.5 mt-4">
+              <span className="text-xs font-bold text-muted font-mono bg-tint px-2.5 py-1 rounded-md border border-line-strong/30">
                 Rp {treatment.harga_jual.toLocaleString('id-ID')}
               </span>
               <div className="flex items-center gap-1.5 text-emerald-600 font-bold" title="Offline Available">
@@ -237,16 +237,16 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
           />
 
           {/* Form Panel */}
-          <div className="relative w-full max-w-[460px] h-full bg-white shadow-premium-lg flex flex-col border-l border-[#F5E1E4] rounded-l-3xl overflow-hidden anim-slide-in">
+          <div className="relative w-full max-w-[460px] h-full bg-white shadow-premium-lg flex flex-col border-l border-line rounded-l-3xl overflow-hidden anim-slide-in">
             {/* Header */}
-            <div className="flex justify-between items-center px-8 py-6 border-b border-[#F5E1E4] bg-[#FAF3F4]/20">
-              <h2 className="text-base font-bold text-[#6B3A44] flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#D98897]" />
+            <div className="flex justify-between items-center px-8 py-6 border-b border-line bg-tint/20">
+              <h2 className="text-base font-bold text-ink-soft flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-muted" />
                 Tambah Layanan Baru
               </h2>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-zinc-400 hover:text-[#6B3A44] transition-colors p-1.5 rounded-full hover:bg-[#FAF3F4] cursor-pointer"
+                className="text-zinc-400 hover:text-ink-soft transition-colors p-1.5 rounded-full hover:bg-tint cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -267,7 +267,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
 
                 {/* Field: Service Name */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#6B3A44] uppercase tracking-wider">Nama Layanan *</label>
+                  <label className="block text-[10px] font-bold text-ink-soft uppercase tracking-wider">Nama Layanan *</label>
                   <input 
                     type="text"
                     required
@@ -275,18 +275,18 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                     value={formData.nama_layanan}
                     onChange={handleInputChange}
                     placeholder="Contoh: Signature Hair Spa"
-                    className="w-full bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl px-4 py-3 font-semibold text-xs text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] shadow-premium-sm transition-all"
+                    className="w-full bg-tint-soft border border-line rounded-xl px-4 py-3 font-semibold text-xs text-ink-soft focus:outline-none focus:ring-2 focus:ring-muted/20 focus:border-muted shadow-premium-sm transition-all"
                   />
                 </div>
 
                 {/* Field: Category */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-[#6B3A44] uppercase tracking-wider">Kategori *</label>
+                  <label className="block text-[10px] font-bold text-ink-soft uppercase tracking-wider">Kategori *</label>
                   <select 
                     name="kategori"
                     value={formData.kategori}
                     onChange={handleInputChange}
-                    className="w-full bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl px-4 py-3 font-semibold text-xs text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] shadow-premium-sm transition-all cursor-pointer"
+                    className="w-full bg-tint-soft border border-line rounded-xl px-4 py-3 font-semibold text-xs text-ink-soft focus:outline-none focus:ring-2 focus:ring-muted/20 focus:border-muted shadow-premium-sm transition-all cursor-pointer"
                   >
                     <option value="Hair Care">Hair Care</option>
                     <option value="Reflexology">Reflexology</option>
@@ -296,11 +296,11 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
 
                 {/* Field: Price */}
                 <div className="space-y-1.5 relative">
-                  <label className={`block text-[10px] font-bold uppercase tracking-wider ${showPriceError ? 'text-red-500' : 'text-[#6B3A44]'}`}>
+                  <label className={`block text-[10px] font-bold uppercase tracking-wider ${showPriceError ? 'text-red-500' : 'text-ink-soft'}`}>
                     Harga Jual (IDR) *
                   </label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D98897] font-bold text-xs">Rp</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted font-bold text-xs">Rp</span>
                     <input 
                       type="number"
                       name="harga_jual"
@@ -311,7 +311,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                       className={`w-full rounded-xl pl-10 pr-10 py-3 text-xs font-semibold focus:outline-none transition-all ${
                         showPriceError 
                           ? 'bg-red-50/50 border-2 border-red-500 text-red-900 focus:ring-2 focus:ring-red-200' 
-                          : 'bg-[#FDF9FA] focus:bg-white border border-[#F5E1E4] text-[#6B3A44] focus:border-[#D98897]'
+                          : 'bg-tint-soft focus:bg-white border border-line text-ink-soft focus:border-muted'
                       }`}
                     />
                     {showPriceError && (
@@ -330,37 +330,37 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
 
                 {/* Field: Duration */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B3A44]">Durasi Pengerjaan (Menit)</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-soft">Durasi Pengerjaan (Menit)</label>
                   <input 
                     type="number"
                     name="duration"
                     value={formData.duration}
                     onChange={handleInputChange}
                     placeholder="60"
-                    className="w-full bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl px-4 py-3 text-xs font-semibold text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] shadow-premium-sm transition-all"
+                    className="w-full bg-tint-soft border border-line rounded-xl px-4 py-3 text-xs font-semibold text-ink-soft focus:outline-none focus:ring-2 focus:ring-muted/20 focus:border-muted shadow-premium-sm transition-all"
                   />
                 </div>
 
                 {/* Field: Description */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B3A44]">Deskripsi Layanan</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-soft">Deskripsi Layanan</label>
                   <textarea 
                     name="description"
                     rows={3}
                     value={formData.description}
                     onChange={handleInputChange}
                     placeholder="Masukkan deskripsi teknik kerja..."
-                    className="w-full bg-[#FDF9FA] border border-[#F5E1E4] rounded-xl px-4 py-3 text-xs font-semibold text-[#6B3A44] focus:outline-none focus:ring-2 focus:ring-[#D98897]/20 focus:border-[#D98897] resize-none transition-all shadow-premium-sm"
+                    className="w-full bg-tint-soft border border-line rounded-xl px-4 py-3 text-xs font-semibold text-ink-soft focus:outline-none focus:ring-2 focus:ring-muted/20 focus:border-muted resize-none transition-all shadow-premium-sm"
                   />
                 </div>
               </div>
 
               {/* Drawer Footer */}
-              <div className="px-8 py-6 border-t border-[#F5E1E4] flex justify-end gap-3.5 bg-[#FAF3F4]/20">
+              <div className="px-8 py-6 border-t border-line flex justify-end gap-3.5 bg-tint/20">
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-500 border border-[#F5E1E4] hover:bg-zinc-100 transition-colors"
+                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-zinc-500 border border-line hover:bg-zinc-100 transition-colors"
                 >
                   Batal
                 </button>
@@ -369,8 +369,8 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                   disabled={isPriceInvalid || isSaving}
                   className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
                     isPriceInvalid || isSaving
-                      ? 'bg-zinc-200 text-zinc-400 border border-[#F5E1E4] cursor-not-allowed opacity-50 shadow-none' 
-                      : 'bg-[#D98897] hover:bg-[#6B3A44] shadow-premium-sm hover:shadow-premium-md'
+                      ? 'bg-zinc-200 text-zinc-400 border border-line cursor-not-allowed opacity-50 shadow-none' 
+                      : 'bg-muted hover:bg-ink-soft shadow-premium-sm hover:shadow-premium-md'
                   }`}
                 >
                   {isSaving ? 'Menyimpan...' : 'Simpan Layanan'}
