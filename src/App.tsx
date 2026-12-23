@@ -24,7 +24,8 @@ import {
   LogOut,
   Settings,
   Download,
-  Smartphone
+  Smartphone,
+  Armchair
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
@@ -41,11 +42,13 @@ const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'))
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
+const WalkinQueueView = lazy(() => import('./components/WalkinQueueView'));
 
 import { useAuth } from './hooks/useAuth';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDashboardData } from './hooks/useDashboardData';
+import { useWalkinQueue } from './hooks/useWalkinQueue';
 import {
   selectRevenue,
   selectTransactionCount,
@@ -64,7 +67,7 @@ import {
   HybridRevenueResult
 } from './utils/dashboardSelectors';
 
-import { Treatment, Customer, Appointment, Discount, SystemUser, Barber } from './types';
+import { Treatment, Customer, Appointment, Discount, SystemUser, Barber, WalkinQueueEntry } from './types';
 import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
@@ -207,8 +210,9 @@ export default function App() {
 
   const [posDraft, setPosDraft] = useState<{
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    treatmentId: string | null;
+    appointmentId?: string;
+    queueEntryId?: string;
     barberId: string | null;
   } | null>(null);
 
@@ -217,6 +221,12 @@ export default function App() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [services, setServices] = useState<any[]>([]);
+
+  // Antrean walk-in (G-02). Tulis selalu lewat antrean mutasi, lalu picu sync.
+  const walkinQueue = useWalkinQueue(isOnline, () => {
+    loadQueueCounts();
+    if (isOnline) triggerManualSync();
+  });
 
   const treatments: Treatment[] = useMemo(() => services.map(mapServiceToTreatment), [services]);
 
@@ -1126,7 +1136,12 @@ export default function App() {
     }
   };
 
-  const handleNewTransaction = async (grandTotal: number, updatedCustomersList?: Customer[], appointmentId?: string) => {
+  const handleNewTransaction = async (
+    grandTotal: number,
+    updatedCustomersList?: Customer[],
+    appointmentId?: string,
+    meta?: { transactionId: string; queueEntryId?: string }
+  ) => {
     // Fire event instantly for < 1ms dashboard update reactivity
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('pos-queue-updated'));
@@ -1153,6 +1168,44 @@ export default function App() {
       }
       setNotifications(prev => [`Booking #${appointmentId.substring(0, 8)} lunas & diset 'Done'!`, ...prev]);
       setNotificationsCount(n => n + 1);
+    }
+
+    // Checkout dari papan antrean walk-in: tutup antreannya
+    if (meta?.queueEntryId) {
+      try {
+        await walkinQueue.completeEntry(meta.queueEntryId, meta.transactionId);
+      } catch (err) {
+        console.error('Failed to close walk-in queue entry:', err);
+      }
+    }
+  };
+
+  const handleSettleQueueEntry = (entry: WalkinQueueEntry) => {
+    setPosDraft({
+      customerId: '00000000-0000-0000-0000-000000000000',
+      treatmentId: entry.service_id,
+      queueEntryId: entry.id,
+      barberId: entry.barber_id
+    });
+    setCurrentTab('pos');
+  };
+
+  const handleToggleBarberBreak = async (barber: Barber) => {
+    const isOnBreak = !barber.is_on_break;
+    const db = await openSecureDB();
+    const tx = db.transaction('LOCAL_THERAPIST_CACHE', 'readwrite');
+    const store = tx.objectStore('LOCAL_THERAPIST_CACHE');
+    const cached = await store.get(barber.id);
+    await store.put({ ...(cached || barber), is_on_break: isOnBreak });
+    await tx.done;
+
+    setBarbers(prev => prev.map(b => b.id === barber.id ? { ...b, is_on_break: isOnBreak } : b));
+
+    // Kasir hanya boleh membaca barbers (RLS) -> RPC set_barber_break
+    await safeAddToQueue({ type: 'SET_BARBER_BREAK', payload: { id: barber.id, is_on_break: isOnBreak } });
+    await loadQueueCounts();
+    if (isOnline) {
+      triggerManualSync();
     }
   };
 
@@ -1265,6 +1318,7 @@ export default function App() {
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
       case 'appointments': return 'Board Jadwal - Appointments';
+      case 'queue': return 'Antrean Walk-in';
       case 'users': return 'User Management';
       case 'settings': return 'System Settings';
       default: return 'Black Barber';
@@ -1557,6 +1611,30 @@ export default function App() {
             </Suspense>
           )}
  
+          {currentTab === 'queue' && (
+            userRole !== 'Kapster' ? (
+              <Suspense fallback={
+                <div className="bg-white border border-line-strong rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                  <div className="w-8 h-8 border-4 border-muted border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-on-surface-variant font-semibold">Memuat Antrean...</p>
+                </div>
+              }>
+                <WalkinQueueView
+                  rows={walkinQueue.rows}
+                  barbers={barbers.filter(b => b.is_active)}
+                  treatments={treatments.filter(t => t.is_active !== false)}
+                  isOnline={isOnline}
+                  isLoading={walkinQueue.isLoading}
+                  onAddEntry={walkinQueue.addEntry}
+                  onCallNext={walkinQueue.callNext}
+                  onCancelEntry={walkinQueue.cancelEntry}
+                  onSettleEntry={handleSettleQueueEntry}
+                  onToggleBreak={handleToggleBarberBreak}
+                />
+              </Suspense>
+            ) : null
+          )}
+
           {currentTab === 'appointments' && (
             <Suspense fallback={
               <div className="bg-white border border-line-strong rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
@@ -1804,6 +1882,13 @@ export default function App() {
           >
             <ShoppingBag className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Terminal POS</span>
+          </button>
+          <button 
+            onClick={() => { setCurrentTab('queue'); setIsMobileMenuOpen(false); }}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'queue' && !isMobileMenuOpen ? 'text-primary font-bold' : 'text-gray-400'}`}
+          >
+            <Armchair className="w-5 h-5" />
+            <span className="text-[10px] mt-0.5">Antrean</span>
           </button>
           <button 
             onClick={() => { setCurrentTab('appointments'); setIsMobileMenuOpen(false); }}

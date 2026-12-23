@@ -13,7 +13,7 @@ import {
   decryptData,
   sendTelemetry
 } from './utils/storageEngine';
-import { batchCoalesceMutations } from './utils/syncEngine';
+import { batchCoalesceMutations, buildQueueEntryRow, buildQueueEntryUpdate } from './utils/syncEngine';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
 // Menangkap semua unhandled promise rejection di dalam service worker context
@@ -458,6 +458,50 @@ async function backgroundSyncFlush() {
         if (!response.ok) {
           const errBody = await response.text().catch(() => response.statusText);
           throw new Error(`Barber update failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'SET_BARBER_BREAK') {
+        // Status istirahat kapster lewat RPC (Kasir tidak boleh PATCH barbers)
+        response = await fetch(`${supabaseUrl}/rest/v1/rpc/set_barber_break`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            p_barber_id: mut.payload.id,
+            p_on_break: Boolean(mut.payload.is_on_break)
+          })
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Barber break update failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'CREATE_QUEUE_ENTRY') {
+        // Antrean walk-in baru; abaikan kalau id sudah ada (replay)
+        response = await fetch(`${supabaseUrl}/rest/v1/walkin_queue?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=ignore-duplicates,return=minimal'
+          },
+          body: JSON.stringify(buildQueueEntryRow(mut.payload))
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Queue entry insert failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'UPDATE_QUEUE_ENTRY') {
+        response = await fetch(`${supabaseUrl}/rest/v1/walkin_queue?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(buildQueueEntryUpdate(mut.payload))
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Queue entry update failed [${response.status}]: ${errBody}`);
         }
       }
 

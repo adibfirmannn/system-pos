@@ -17,14 +17,21 @@ type OfflineVerificationMode = 'sender' | 'photo';
 
 interface POSTerminalViewProps {
   treatments: Treatment[];
-  onAddTransaction: (amount: number, updatedCustomersList: Customer[], appointmentId?: string) => void;
+  onAddTransaction: (
+    amount: number,
+    updatedCustomersList: Customer[],
+    appointmentId?: string,
+    meta?: { transactionId: string; queueEntryId?: string }
+  ) => void;
   customers: Customer[];
   isOnline: boolean;
   onRefreshQueues: () => void;
   preFilledCart?: {
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    treatmentId: string | null;
+    appointmentId?: string;
+    /** Antrean walk-in (G-02) yang ditutup setelah dibayar. */
+    queueEntryId?: string;
     barberId: string | null;
   } | null;
   onClearPreFilledCart?: () => void;
@@ -129,6 +136,7 @@ export default function POSTerminalView({
   }, [cart, selectedCustomerId]);
 
   const [activeAppointmentId, setActiveAppointmentId] = useState<string | undefined>(undefined);
+  const [activeQueueEntryId, setActiveQueueEntryId] = useState<string | undefined>(undefined);
 
   // Void Flow States
   const [lastTransactionId, setLastTransactionId] = useState<string | null>(null);
@@ -305,11 +313,13 @@ export default function POSTerminalView({
   useEffect(() => {
     if (preFilledCart) {
       const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
-      if (treatment) {
-        setCart([{ treatment, quantity: 1, barberId: preFilledCart.barberId ?? null }]);
+      // Antrean walk-in boleh belum pilih layanan: keranjang kosong, kapster jadi default
+      if (treatment || preFilledCart.queueEntryId) {
+        setCart(treatment ? [{ treatment, quantity: 1, barberId: preFilledCart.barberId ?? null }] : []);
         if (preFilledCart.barberId) setDefaultBarberId(preFilledCart.barberId);
         setSelectedCustomerId(preFilledCart.customerId);
-        setActiveAppointmentId(preFilledCart.appointmentId);
+        setActiveAppointmentId(preFilledCart.appointmentId || undefined);
+        setActiveQueueEntryId(preFilledCart.queueEntryId);
       }
       if (onClearPreFilledCart) {
         onClearPreFilledCart();
@@ -601,7 +611,10 @@ export default function POSTerminalView({
       onRefreshQueues();
     }
 
-    onAddTransaction(grandTotal, updatedCusts, activeAppointmentId);
+    onAddTransaction(grandTotal, updatedCusts, activeAppointmentId, {
+      transactionId: tx.id,
+      queueEntryId: activeQueueEntryId,
+    });
     setLastTransactionId(tx.id);
     setLastTransactionAt(tx.created_at);
     if (CHECKOUT_V2_ENABLED) {
@@ -725,6 +738,7 @@ export default function POSTerminalView({
     setSenderName('');
     setCompressedImageMeta(null);
     setActiveAppointmentId(undefined);
+    setActiveQueueEntryId(undefined);
     setLastTransactionId(null);
     setVoidReason('');
     setShowVoidInput(false);

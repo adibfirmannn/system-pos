@@ -168,6 +168,35 @@ export function normalizeLegacyMutation(m) {
   return type === m.type && payload === m.payload ? m : { ...m, type, payload };
 }
 
+// Antrean walk-in (G-02). Payload sama dipakai syncEngine dan sw.js.
+export function buildQueueEntryRow(p) {
+  return {
+    id: p.id,
+    queue_date: p.queue_date,
+    queue_no: p.queue_no,
+    customer_name: p.customer_name || null,
+    service_id: p.service_id || null,
+    preferred_barber_id: p.preferred_barber_id || null,
+    barber_id: p.barber_id || null,
+    status: p.status || 'Waiting',
+    transaction_id: p.transaction_id || null,
+    created_at: p.created_at,
+    called_at: p.called_at || null,
+    finished_at: p.finished_at || null,
+    updated_at: p.updated_at || new Date().toISOString()
+  };
+}
+
+const QUEUE_ENTRY_UPDATABLE = ['status', 'barber_id', 'transaction_id', 'called_at', 'finished_at', 'updated_at'];
+
+export function buildQueueEntryUpdate(p) {
+  const updates = {};
+  for (const key of QUEUE_ENTRY_UPDATABLE) {
+    if (p[key] !== undefined) updates[key] = p[key];
+  }
+  return updates;
+}
+
 // Batch Coalescing Algorithm to optimize mutations and prevent N+1 conflicts
 export function batchCoalesceMutations(rawMutations) {
   const coalescedMap = new Map();
@@ -202,11 +231,15 @@ export function batchCoalesceMutations(rawMutations) {
   // Rule: Shifts and Customers/Services always first, Transactions before Close Shift!
   return finalMutations.sort((a, b) => {
     // 1. Shifts, Customers/Services, and Barbers always first
-    const isParentA = a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'CREATE_BARBER';
-    const isParentB = b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'CREATE_BARBER';
-    
+    const isParentA = a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'CREATE_BARBER' || a.type === 'CREATE_QUEUE_ENTRY';
+    const isParentB = b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'CREATE_BARBER' || b.type === 'CREATE_QUEUE_ENTRY';
+
     if (isParentA && !isParentB) return -1;
     if (isParentB && !isParentA) return 1;
+
+    // Antrean walk-in yang ditutup merujuk transaction_id -> transaksi dulu
+    if (a.type === 'CREATE_TRANSACTION' && b.type === 'UPDATE_QUEUE_ENTRY') return -1;
+    if (b.type === 'CREATE_TRANSACTION' && a.type === 'UPDATE_QUEUE_ENTRY') return 1;
 
     // 2. Appointments before Transactions (due to transaction referencing appointment_id)
     if (a.type === 'CREATE_APPOINTMENT' && b.type === 'CREATE_TRANSACTION') return -1;
@@ -813,6 +846,35 @@ async function doFlushMutationQueue() {
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
 
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : data,
+          text: async () => JSON.stringify(error || data)
+        };
+      } else if (mut.type === 'SET_BARBER_BREAK') {
+        // Kasir tidak boleh update barbers langsung (RLS) -> lewat RPC
+        const { data, error, status } = await supabase.rpc('set_barber_break', {
+          p_barber_id: mut.payload.id,
+          p_on_break: Boolean(mut.payload.is_on_break)
+        });
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : data,
+          text: async () => JSON.stringify(error || data)
+        };
+      } else if (mut.type === 'CREATE_QUEUE_ENTRY' || mut.type === 'UPDATE_QUEUE_ENTRY') {
+        const query = mut.type === 'CREATE_QUEUE_ENTRY'
+          ? supabase
+              .from('walkin_queue')
+              .upsert(buildQueueEntryRow(mut.payload), { onConflict: 'id', ignoreDuplicates: true })
+          : supabase
+              .from('walkin_queue')
+              .update(buildQueueEntryUpdate(mut.payload))
+              .eq('id', mut.payload.id);
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { data, error, status } = await query;
         response = {
           ok: !error,
           status: status,

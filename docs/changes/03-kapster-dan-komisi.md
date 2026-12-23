@@ -1,6 +1,6 @@
 # 03 — Pilih kapster per layanan dan laporan komisi
 
-- Commit: belum di-commit saat dokumen ini ditulis
+- Commit: `eca6263` (`feat: pilih kapster per layanan, komisi, dan dokumentasi README`)
 - Tanggal: 2026-12-23
 - Gap acuan: G-03
 
