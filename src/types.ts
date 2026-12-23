@@ -14,7 +14,33 @@ export interface Barber {
   is_active: boolean;
   /** Persen komisi kapster (0-100). Di-snapshot ke transaction_items oleh trigger server. */
   commission_rate?: number;
+  /** Status kursi "Istirahat" (G-02). Diubah lewat RPC set_barber_break. */
+  is_on_break?: boolean;
   created_at?: string;
+}
+
+// -------------------------------------------------------------------------
+// WalkinQueueEntry — antrean walk-in (G-02), tabel walkin_queue
+// -------------------------------------------------------------------------
+export type WalkinQueueStatus = 'Waiting' | 'Serving' | 'Done' | 'Cancelled';
+
+export interface WalkinQueueEntry {
+  id: string;
+  /** Tanggal antrean Asia/Jakarta, YYYY-MM-DD. Nomor urut mulai dari 1 tiap hari. */
+  queue_date: string;
+  queue_no: number;
+  customer_name: string | null;
+  service_id: string | null;
+  /** null = "siapa saja". */
+  preferred_barber_id: string | null;
+  /** Kapster yang melayani (diisi saat dipanggil). */
+  barber_id: string | null;
+  status: WalkinQueueStatus;
+  transaction_id: string | null;
+  created_at: string;
+  called_at: string | null;
+  finished_at: string | null;
+  updated_at: string;
 }
 
 // -------------------------------------------------------------------------

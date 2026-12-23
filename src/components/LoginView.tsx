@@ -174,13 +174,35 @@ export default function LoginView({ onLogin }: LoginViewProps) {
           </div>
         </div>
 
-        {/* Right Side: Logo */}
-        <div className="hidden md:flex items-center justify-center relative bg-brand-black">
-          <img
-            src="/brand/logo.png"
-            alt="Black Barbershop"
-            className="w-full h-full object-contain"
+        {/* Right Side: panel brand — pola alat cukur dan teks ajakan */}
+        <div className="hidden md:flex flex-col justify-between relative bg-brand-black overflow-hidden p-10 text-white">
+          {/* Pola alat cukur */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{ backgroundImage: 'url(/brand/barber-pattern.svg)', backgroundSize: '180px 180px' }}
           />
+          {/* Cahaya lembut dari atas */}
+          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-b from-white/10 via-transparent to-black/60" />
+          <p className="relative text-[10px] font-bold uppercase tracking-[0.3em] text-white/60">
+            Black Barber
+          </p>
+
+          <div className="relative space-y-4">
+            <h2 className="text-3xl lg:text-4xl font-extrabold leading-[1.1] tracking-tight">
+              Antre rapi,<br />hasil rapi.
+            </h2>
+            <p className="text-xs text-white/60 leading-relaxed max-w-[15rem]">
+              Kelola antrean, kasir, dan komisi kapster tanpa buku catatan.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {['Antrean', 'Kasir', 'Komisi'].map((tag) => (
+                <span key={tag} className="text-[10px] font-bold uppercase tracking-wider border border-white/25 rounded-full px-3 py-1 text-white/80">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
       </div>

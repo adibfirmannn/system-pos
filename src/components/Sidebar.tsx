@@ -9,7 +9,8 @@ import {
   User, 
   LogOut,
   LayoutDashboard,
-  ChevronRight
+  ChevronRight,
+  Armchair
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -34,6 +35,7 @@ export default function Sidebar({
   const navItems = [
     ...(userRole === 'Owner/Manager' ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     ...(userRole !== 'Kapster' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
+    ...(userRole !== 'Kapster' ? [{ id: 'queue', label: 'Antrean Walk-in', icon: Armchair }] : []),
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
     { id: 'appointments', label: 'Matriks Janji Temu', icon: Calendar },

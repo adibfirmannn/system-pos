@@ -2,7 +2,7 @@
 
 POS kasir untuk barbershop yang jalan di tablet Android. Dikembangkan dari fork [AuraDesk](https://github.com/lan090/system-pos) (POS salon), dengan backend Supabase sendiri.
 
-Ada dua role: **Owner/Manager** (dashboard, katalog layanan, kapster, laporan komisi) dan **Kasir/Front Desk** (transaksi, shift kas, pelanggan, jadwal). Aplikasi tetap bisa dipakai saat offline; data masuk antrean dan disinkronkan saat internet kembali.
+Ada dua role: **Owner/Manager** (dashboard, katalog layanan, kapster, laporan komisi) dan **Kasir/Front Desk** (transaksi, shift kas, antrean walk-in, pelanggan, jadwal). Aplikasi tetap bisa dipakai saat offline; data masuk antrean dan disinkronkan saat internet kembali.
 
 **Stack:** React 19, TypeScript, Vite 6, Tailwind v4, TanStack Query, IndexedDB, Supabase (Postgres + RLS, Auth, Edge Functions).
 
@@ -21,9 +21,9 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | Dokumen | Isi |
 |---|---|
 | [docs/cara-menjalankan.md](docs/cara-menjalankan.md) | Cara menjalankan dari nol: env, database, Edge Function, perintah uji |
+| [docs/alur-uji/](docs/alur-uji/README.md) | Alur uji manual singkat untuk Owner dan Kasir, beserta data uji |
 | [docs/changes/](docs/changes/) | Satu file per commit: apa yang diperbaiki dan ditambahkan |
 | [docs/belum-selesai.md](docs/belum-selesai.md) | Fitur dan masalah teknis yang belum selesai |
-| [docs/penggunaan-ai.md](docs/penggunaan-ai.md) | Untuk apa AI dipakai dan apa yang diputuskan manusia |
 | [docs/acuan/](docs/acuan/) | Alur bisnis, daftar fungsi, gap analysis (G-01..G-13), rekomendasi |
 | [docs/database/schema.dbml](docs/database/schema.dbml) | Skema database terbaru |
 | [CLAUDE.md](CLAUDE.md) | Panduan teknis repo: aturan state offline, konvensi, gotcha Supabase |
@@ -34,7 +34,8 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 |---|---|---|---|
 | 01 | `48b69ba` | Rebrand ke Black Barber, perbaikan setup Supabase | [01-rebrand-dan-setup-supabase.md](docs/changes/01-rebrand-dan-setup-supabase.md) |
 | 02 | `5d718c1` | Perbaikan kas laci, total belanja, nota, login; pasang logo | [02-fix-kas-total-nota-login-logo.md](docs/changes/02-fix-kas-total-nota-login-logo.md) |
-| 03 | belum di-commit | Pilih kapster per layanan dan laporan komisi (G-03) | [03-kapster-dan-komisi.md](docs/changes/03-kapster-dan-komisi.md) |
+| 03 | `eca6263` | Pilih kapster per layanan dan laporan komisi (G-03) | [03-kapster-dan-komisi.md](docs/changes/03-kapster-dan-komisi.md) |
+| 04 | belum di-commit | Papan antrean walk-in dan status kursi (G-02) | [04-antrean-walkin-status-kursi.md](docs/changes/04-antrean-walkin-status-kursi.md) |
 
 ## Perintah
 

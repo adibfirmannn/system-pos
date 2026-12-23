@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <!-- Satu ubin pola alat cukur, diulang sebagai background (garis putih tipis) -->
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Gunting -->
+    <g transform="translate(46 46) rotate(-35)">
+      <circle cx="-18" cy="-8" r="7"/>
+      <circle cx="-18" cy="8" r="7"/>
+      <path d="M-11 -5 L24 6 M-11 5 L24 -6"/>
+    </g>
+    <!-- Sisir -->
+    <g transform="translate(132 52) rotate(28)">
+      <rect x="-26" y="-5" width="52" height="8" rx="2"/>
+      <path d="M-21 3 V12 M-14 3 V12 M-7 3 V12 M0 3 V12 M7 3 V12 M14 3 V12 M21 3 V12"/>
+    </g>
+    <!-- Pisau cukur lipat -->
+    <g transform="translate(50 134) rotate(18)">
+      <path d="M-28 -6 H8 Q16 -6 16 2 V6 H-28 Z"/>
+      <path d="M16 2 L30 -4 Q36 -6 36 0 L36 4 Q36 8 30 8 L16 6"/>
+    </g>
+    <!-- Mesin cukur -->
+    <g transform="translate(134 134) rotate(-20)">
+      <rect x="-11" y="-22" width="22" height="44" rx="9"/>
+      <path d="M-11 -14 H11"/>
+      <path d="M-8 -22 V-27 M-3 -22 V-27 M2 -22 V-27 M7 -22 V-27"/>
+      <circle cx="0" cy="6" r="3"/>
+    </g>
+  </g>
+</svg>

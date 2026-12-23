@@ -140,6 +140,7 @@ Table barbers {
   is_active bool [not null, default: `true`]
   created_at timestamptz [not null, default: `now()`]
   commission_rate "numeric(5,2)" [not null, default: 0, note: 'Persen komisi kapster']
+  is_on_break bool [not null, default: false, note: 'Status kursi Istirahat (G-02). Diubah lewat RPC set_barber_break, karena Kasir hanya boleh SELECT barbers']
 
   Note: '''
   Check constraints:
@@ -240,3 +241,34 @@ Table users {
 // customer_loyalty_ledger.customer_id -> customers.id: cascade
 
 // View (tidak digambar di diagram): v_daily_revenue
+
+Table walkin_queue {
+  // Antrean walk-in (G-02, migration 20261223000005). Satu kursi = satu kapster.
+  // RLS: Owner/Manager dan Kasir/Front Desk boleh semua operasi.
+  id uuid [pk, default: `gen_random_uuid()`]
+  queue_date date [not null, note: 'Tanggal Asia/Jakarta; nomor urut mulai dari 1 tiap hari']
+  queue_no int4 [not null, note: 'Dibuat di tablet (opsi A: satu tablet)']
+  customer_name "varchar(150)"
+  service_id uuid [ref: > services.id]
+  preferred_barber_id uuid [ref: > barbers.id, note: 'NULL = siapa saja']
+  barber_id uuid [ref: > barbers.id, note: 'Kapster yang melayani']
+  status "varchar(20)" [not null, default: 'Waiting']
+  transaction_id uuid [ref: > transactions.id, note: 'Diisi saat dibayar di kasir']
+  created_at timestamptz [not null, default: `now()`]
+  called_at timestamptz
+  finished_at timestamptz
+  updated_at timestamptz [not null, default: `now()`, note: 'Dipakai client untuk menggabungkan data server dengan perubahan offline']
+
+  Indexes {
+    (queue_date, queue_no) [unique, name: 'uq_walkin_queue_date_no']
+    (queue_date, status) [name: 'idx_walkin_queue_date_status']
+  }
+
+  Note: '''
+  Check constraints:
+  - chk_walkin_queue_status: status IN ('Waiting', 'Serving', 'Done', 'Cancelled')
+  - chk_walkin_queue_no: queue_no > 0
+  "Sedang Cukur" = baris Serving dengan barber_id kapster itu (tidak disimpan di barbers).
+  RPC set_barber_break(p_barber_id uuid, p_on_break bool): SECURITY DEFINER, cek role Owner/Kasir, hanya ubah is_on_break.
+  '''
+}
