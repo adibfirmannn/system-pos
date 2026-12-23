@@ -1,3 +1,4 @@
+import { SHOP_PROFILE, PAYMENT_METHOD_LABEL } from '../../config/shopProfile';
 import React from 'react';
 import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
@@ -24,6 +25,8 @@ interface ReceiptModalProps {
   setVoidReason: (reason: string) => void;
   handleVoidTransaction: () => void;
   isVoiding: boolean;
+  transactionId?: string | null;
+  transactionAt?: string | null;
 }
 
 export default function ReceiptModal({
@@ -48,16 +51,22 @@ export default function ReceiptModal({
   setVoidReason,
   handleVoidTransaction,
   isVoiding,
+  transactionId,
+  transactionAt,
 }: ReceiptModalProps) {
-  if (!isOpen) return null;
-
-  // State to capture actual cash received from customer
+  // Hook harus dipanggil sebelum early return (aturan hooks React)
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
+
+  if (!isOpen) return null;
 
   const currentCustomerName = CHECKOUT_V2_ENABLED ? capturedCustomerName : activeCustomer.name;
   const kasirName = (activeShift?.operator_name || 'Front Desk').toUpperCase();
-  const formattedDate = new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const formattedTime = new Date().toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+  // Waktu nota = waktu transaksi dibuat, bukan waktu layar dibuka
+  const txDate = transactionAt ? new Date(transactionAt) : new Date();
+  const formattedDate = txDate.toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Jakarta' });
+  const formattedTime = txDate.toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace('.', ':');
+  const receiptNumber = transactionId ? transactionId.slice(0, 8).toUpperCase() : '-';
+  const paymentLabel = PAYMENT_METHOD_LABEL[paymentMethod] || paymentMethod;
   
   // Calculate cash & change dynamically based on input, default to grandTotal if empty or non-cash
   const cashPaidVal = customCashPaid ? parseFloat(customCashPaid) : grandTotal;
@@ -78,8 +87,8 @@ export default function ReceiptModal({
           <h3 className="text-base font-bold text-ink-soft">Transaksi Sukses!</h3>
           <p className="text-[10px] text-zinc-500 font-semibold mt-1">
             {isOnline
-              ? 'Struk dicetak & data disinkronkan langsung ke database cloud.'
-              : 'Struk dicetak & data disimpan ke antrean lokal.'}
+              ? 'Transaksi tersimpan ke server. Cetak struk dengan tombol di bawah.'
+              : 'Sedang offline: transaksi disimpan di tablet dan dikirim otomatis saat online.'}
           </p>
         </div>
 
@@ -96,7 +105,7 @@ export default function ReceiptModal({
             {/* Header */}
             <div className="flex flex-col items-center mb-2">
               <h1 className="text-[12px] font-bold text-center uppercase tracking-[0.08em] text-zinc-900 font-serif leading-tight mt-1">
-                FENINA SALON &amp; REFLEXOLOGY
+                {SHOP_PROFILE.name}
               </h1>
               
               {/* Divider Line with Diamond Center */}
@@ -106,22 +115,26 @@ export default function ReceiptModal({
                 <div className="h-[0.5px] bg-zinc-900 flex-1" />
               </div>
 
-              {/* Contact Info */}
+              {/* Contact Info (dari src/config/shopProfile.ts, baris kosong tidak dicetak) */}
               <div className="w-full text-[7.5px] text-zinc-700 leading-relaxed text-center space-y-0.5">
-                <div className="flex items-center justify-center gap-1">
-                  <Phone className="w-2.5 h-2.5 shrink-0 text-zinc-800" />
-                  <span>+62 812 8114 7726</span>
-                </div>
-                <div className="flex items-center justify-center gap-1">
-                  <Instagram className="w-2.5 h-2.5 shrink-0 text-zinc-800" />
-                  <span>@FENINASALONANDREFLEXY</span>
-                </div>
-                <div className="flex items-center justify-center gap-0.5 px-1 mt-0.5">
-                  <MapPin className="w-2.5 h-2.5 shrink-0 text-zinc-800 mt-0.5 self-start" />
-                  <span className="leading-tight text-zinc-600">
-                    Jalan Hollywood Boulevard Ruko, Jl. Rodeo Drive No.27 Blok B6, Mekarmukti, Cikarang Utara, Bekasi 17530
-                  </span>
-                </div>
+                {SHOP_PROFILE.phone && (
+                  <div className="flex items-center justify-center gap-1">
+                    <Phone className="w-2.5 h-2.5 shrink-0 text-zinc-800" />
+                    <span>{SHOP_PROFILE.phone}</span>
+                  </div>
+                )}
+                {SHOP_PROFILE.instagram && (
+                  <div className="flex items-center justify-center gap-1">
+                    <Instagram className="w-2.5 h-2.5 shrink-0 text-zinc-800" />
+                    <span>{SHOP_PROFILE.instagram}</span>
+                  </div>
+                )}
+                {SHOP_PROFILE.address && (
+                  <div className="flex items-center justify-center gap-0.5 px-1 mt-0.5">
+                    <MapPin className="w-2.5 h-2.5 shrink-0 text-zinc-800 mt-0.5 self-start" />
+                    <span className="leading-tight text-zinc-600">{SHOP_PROFILE.address}</span>
+                  </div>
+                )}
               </div>
 
               <div className="w-full h-[0.5px] bg-zinc-900 my-2 opacity-60" />
@@ -135,7 +148,7 @@ export default function ReceiptModal({
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>No. Nota</span>
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
-                <span className="font-bold">10{activeShift?.id || 245}</span>
+                <span className="font-bold">{receiptNumber}</span>
               </div>
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Tanggal</span>
@@ -167,7 +180,7 @@ export default function ReceiptModal({
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Metode</span>
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
-                <span className="font-bold">{paymentMethod}</span>
+                <span className="font-bold">{paymentLabel}</span>
               </div>
               {!isOnline && paymentMethod !== 'Cash' && (
                 <div className="flex w-full">
@@ -241,10 +254,11 @@ export default function ReceiptModal({
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-1">
                   <Wallet className="w-2.5 h-2.5 text-zinc-800" />
-                  <span>Tunai (Cash)</span>
+                  <span>{paymentLabel}</span>
                 </div>
                 <span className="font-medium text-zinc-900">Rp {cashPaid.toLocaleString('id-ID')}</span>
               </div>
+              {paymentMethod === 'Cash' && (
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-1">
                   <RotateCcw className="w-2.5 h-2.5 text-zinc-800" />
@@ -252,6 +266,7 @@ export default function ReceiptModal({
                 </div>
                 <span className="font-bold text-zinc-950">Rp {changeAmount.toLocaleString('id-ID')}</span>
               </div>
+              )}
             </div>
 
             {/* Footer Branding & Greetings */}
@@ -262,14 +277,9 @@ export default function ReceiptModal({
                 <Heart className="w-2 h-2 text-zinc-900 fill-zinc-900 mt-0.5" />
               </div>
               <div className="text-[7.5px] leading-tight space-y-0.5 pt-0.5 border-t border-zinc-200 border-dotted font-serif">
-                <p className="font-medium text-zinc-800">Terima kasih sudah mampir di Black Barber</p>
-                <p className="font-medium text-zinc-800">Layanan Pelanggan: 0812-3456-7890</p>
+                <p className="font-medium text-zinc-800">{SHOP_PROFILE.footerNote}</p>
               </div>
               
-              {/* Closing flower ornament */}
-              <div className="flex justify-center text-[10px] text-zinc-900 font-serif pt-1">
-                ✿
-              </div>
             </div>
 
           </div>

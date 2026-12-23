@@ -7,10 +7,8 @@ import {
   Eye,
   EyeOff,
   WifiOff,
-  Loader2,
-  Scissors
+  Loader2
 } from 'lucide-react';
-import loginIllustration from './login_barber_illustration.svg';
 
 interface LoginViewProps {
   onLogin: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
@@ -59,9 +57,11 @@ export default function LoginView({ onLogin }: LoginViewProps) {
           
           {/* Icon & Branding Header */}
           <div className="flex flex-col items-start mb-8 text-left">
-            <div className="w-10 h-10 rounded-full bg-tint border border-line flex items-center justify-center mb-4">
-              <Scissors className="w-5 h-5 text-secondary" />
-            </div>
+            <img
+              src="/brand/logo-mark.png"
+              alt="Black Barber"
+              className="w-14 h-14 rounded-full mb-4"
+            />
             
             <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight leading-none">Black Barber</h1>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-2">
@@ -174,12 +174,12 @@ export default function LoginView({ onLogin }: LoginViewProps) {
           </div>
         </div>
 
-        {/* Right Side: 3D Illustration Area */}
-        <div className="hidden md:block relative bg-tint">
-          <img 
-            src={loginIllustration} 
-            alt="Black Barber"
-            className="w-full h-full object-cover"
+        {/* Right Side: Logo */}
+        <div className="hidden md:flex items-center justify-center relative bg-brand-black">
+          <img
+            src="/brand/logo.png"
+            alt="Black Barbershop"
+            className="w-full h-full object-contain"
           />
         </div>
 

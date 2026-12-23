@@ -60,7 +60,7 @@ Pola tulis data:
 2. Offline **atau** tulis online gagal → `safeAddToQueue({ type, payload })`.
 3. `syncEngine` replay antrean saat online dengan urutan dependensi (shift/pelanggan/layanan dulu, transaksi, tutup shift terakhir). Gagal ≥5x atau ditolak server → **karantina**.
 
-Tipe mutasi: `CREATE_TRANSACTION`, `UPDATE_TRANSACTION`, `CREATE_CASH_SHIFT`, `CLOSE_CASH_SHIFT`, `CREATE_CUSTOMER`, `UPDATE_CUSTOMER`, `DELETE_CUSTOMER`, `ADD_CUSTOMER_VISIT`, `CREATE_SERVICE`, `CREATE_THERAPIST`, `UPDATE_THERAPIST`, `CREATE_APPOINTMENT`, `UPDATE_APPOINTMENT`. Tipe baru wajib ditangani di **dua tempat**: jalur online di komponen dan replay di `syncEngine.js`, dengan payload yang sama.
+Tipe mutasi: `CREATE_TRANSACTION`, `UPDATE_TRANSACTION`, `CREATE_CASH_SHIFT`, `CLOSE_CASH_SHIFT`, `CREATE_CUSTOMER`, `UPDATE_CUSTOMER`, `DELETE_CUSTOMER`, `ADD_CUSTOMER_VISIT`, `CREATE_SERVICE`, `CREATE_THERAPIST`, `UPDATE_THERAPIST`, `CREATE_APPOINTMENT`, `UPDATE_APPOINTMENT`. Tipe baru wajib ditangani di **tiga tempat** dengan payload yang sama: jalur online di komponen, replay di `syncEngine.js` (supabase-js), dan replay background sync di `src/sw.js` (REST langsung). Replay `CREATE_TRANSACTION` idempotent: upsert `Draft` (`ignoreDuplicates`) → upsert item (`on_conflict=transaction_id,service_id`) → update ke `Done` hanya jika masih `Draft`.
 
 Akibatnya **error tulis online sering tidak terlihat** — payload yang ditolak Supabase diam-diam masuk antrean lalu gagal terus. Saat menguji fitur tulis, cek network/console, jangan cuma lihat UI.
 
@@ -107,7 +107,7 @@ docs/
 - **Zona waktu**: laporan harian pakai Asia/Jakarta (`getAsiaJakartaStartOfDay` di `App.tsx`).
 - **Selector dashboard**: fungsi murni di `dashboardSelectors.ts` yang menggabungkan data online **dan** antrean offline.
 - **Feature flag**: lewat `getFlag()`/`setFlag()` di `featureFlags.js`, jangan akses `localStorage` langsung.
-- **Brand**: nama **Black Barber** (logo menyusul). Palet hitam–putih–abu-abu, font **Poppins**. Font Poppins dimuat dari Google Fonts (`@import` di `src/index.css`) — butuh internet saat pertama kali, setelah itu di-cache browser.
+- **Brand**: nama **Black Barber**. Logo di `public/brand/` (`logo.png` penuh, `logo-mark.png` ikon bulat; latar `#111111` = token `brand-black`). Ikon PWA/favicon diturunkan dari `logo-mark.png`. Palet hitam–putih–abu-abu, font **Poppins**. Font Poppins dimuat dari Google Fonts (`@import` di `src/index.css`) — butuh internet saat pertama kali, setelah itu di-cache browser.
 - **Styling**: Tailwind inline dengan kelas token (`bg-secondary`, `text-ink-soft`, `border-line`, `bg-tint`, ...). Jangan tulis hex baru di komponen; kalau butuh warna baru, tambah token di `@theme` di `src/index.css`. Pengecualian yang disengaja: warna semantik (hijau sukses, merah danger, emas, ungu status janji temu).
 - **Target perangkat**: tablet Android 8–11 inci, landscape & portrait. Tombol sentuh minimal 48px. Cek di 768px dan 1280px.
 - **Env vars** (`.env.local`, di-ignore git): client-side wajib prefix `VITE_` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AUTH_SESSION_SECRET`). `SUPABASE_SERVICE_ROLE_KEY` hanya untuk `api/v1/telemetry.js`, **tanpa** prefix `VITE_`.
@@ -118,6 +118,9 @@ docs/
 
 - Client ambil salt lewat RPC `get_user_salt`, hitung PBKDF2-SHA256 100.000 iterasi (`utils/crypto.ts`), lalu RPC `verify_user_credentials` mencocokkan hash dengan `public.users`.
 - Edge Function `authenticate` login ke salah satu dari 2 akun Supabase Auth bersama (`cashier-terminal@fenina.com` / `owner-terminal@fenina.com`) memakai secret `TERMINAL_PASSWORD`, lalu mengembalikan access token.
+- Client wajib memanggil `supabase.auth.setSession({ access_token, refresh_token })` dengan token dari Edge Function — tanpa itu semua request berjalan sebagai `anon` (tulis ditolak RLS 42501, baca kosong).
+- Callback `onAuthStateChange` jalan saat supabase-js memegang auth lock: **jangan `await` apa pun di dalamnya** (deadlock, login macet di "Memverifikasi"). Tunda kerjaan dengan `setTimeout`.
+- `auth.uid()` = id akun terminal di `auth.users`, **bukan** id di `public.users`. Jangan dipakai untuk kolom FK ke `users` (lihat `fn_log_table_activity`).
 - RLS membaca role dari `user_metadata.role` di JWT (`get_current_user_role()`), bukan `auth.uid()`. Semua kasir berbagi satu identitas Auth — identitas kasir sebenarnya di `transactions.processed_by` dan `cash_shifts.cashier_id`.
 - Login offline: kredensial di-cache terenkripsi di IndexedDB (30 hari), di-salt dengan `VITE_AUTH_SESSION_SECRET`.
 - Pengecekan izin di UI lewat `accessControl.ts`; penegakan sebenarnya di RLS.

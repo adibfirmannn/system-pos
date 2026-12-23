@@ -487,7 +487,7 @@ export default function App() {
   const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
-  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs), [activeShift, onlineSalesData.rawTxs]);
+  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.recentTxs, offlineQueue), [activeShift, onlineSalesData.recentTxs, offlineQueue]);
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
   const safeModeViewModel = useMemo(() => ({
@@ -1508,6 +1508,7 @@ export default function App() {
                 currentUser={currentUser}
                 isAuthReady={isAuthReady}
                 offlineQueue={offlineQueue}
+                shiftSummary={shiftSummary}
               />
             ) : (
               <div className="bg-white border border-line-strong rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">

@@ -126,8 +126,10 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
           created_at,
           customer_id,
           payment_method,
+          shift_id,
           transaction_items (
-            service_id
+            service_id,
+            quantity
           )
         `)
         .eq('status', 'Done')
@@ -188,7 +190,7 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
       todayTxs?.forEach((tx: any) => {
          tx.transaction_items?.forEach((item: any) => {
             if (item.service_id) {
-               serviceCounts[item.service_id] = (serviceCounts[item.service_id] || 0) + 1;
+               serviceCounts[item.service_id] = (serviceCounts[item.service_id] || 0) + (Number(item.quantity) || 1);
             }
          });
          
@@ -203,6 +205,8 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
 
       return {
         rawTxs: todayTxs,
+        // Hari ini + kemarin: shift yang dibuka sebelum tengah malam tetap terhitung utuh
+        recentTxs: allTxs || [],
         serverRevenue,
         count,
         sum,
@@ -224,6 +228,7 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
     integrityReport,
     onlineSalesData: onlineSalesData || {
       rawTxs: [],
+      recentTxs: [],
       serverRevenue: [],
       count: 0,
       sum: 0,

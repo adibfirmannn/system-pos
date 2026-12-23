@@ -14,6 +14,8 @@ export interface SelectorOfflineQueueItem {
     starting_cash?: number;
     actual_cash?: number;
     expected_cash?: number;
+    payment_method?: string | null;
+    shift_id?: string | null;
   };
   created_at?: string;
 }
@@ -24,7 +26,8 @@ export interface SelectorOnlineTransaction {
   customer_id?: string | null;
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';
   created_at?: string;
-  transaction_items?: Array<{ service_id: string }>;
+  shift_id?: string | null;
+  transaction_items?: Array<{ service_id: string; quantity?: number }>;
 }
 
 const FALLBACK_GUEST_ID = '00000000-0000-0000-0000-000000000000';
@@ -273,7 +276,8 @@ export function selectMembershipTierCounts(customers: any[]): { Platinum: number
  */
 export function selectShiftSummary(
   activeShift: any,
-  onlineTxs: SelectorOnlineTransaction[]
+  onlineTxs: SelectorOnlineTransaction[],
+  offlineQueue: SelectorOfflineQueueItem[] = []
 ): {
   id?: string;
   operatorName: string;
@@ -295,15 +299,26 @@ export function selectShiftSummary(
 
   const startingCash = Number(activeShift.starting_cash) || 0;
   
-  // Calculate online cash transactions sum
-  let onlineCashSum = 0;
-  if (Array.isArray(onlineTxs)) {
-    onlineCashSum = onlineTxs
-      .filter(tx => tx.payment_method === 'Cash')
-      .reduce((sum, tx) => sum + Number(tx.total_amount), 0);
-  }
+  // Kas ekspektasi = modal awal + transaksi tunai milik shift ini saja.
+  // onlineTxs hanya berisi status 'Done', jadi nota yang di-void sudah tidak ikut.
+  const shiftId = activeShift.id;
+  const onlineShiftCash = (Array.isArray(onlineTxs) ? onlineTxs : [])
+    .filter(tx => tx.shift_id === shiftId && tx.payment_method === 'Cash');
+  const onlineIds = new Set(onlineShiftCash.map(tx => tx.id));
+  const onlineCashSum = onlineShiftCash.reduce((sum, tx) => sum + (Number(tx.total_amount) || 0), 0);
 
-  const expectedCash = startingCash + onlineCashSum;
+  // Transaksi yang masih di antrean offline (belum terkirim) tetap dihitung,
+  // kecuali yang sudah muncul di data online (hindari hitung ganda).
+  const offlineCashSum = (Array.isArray(offlineQueue) ? offlineQueue : [])
+    .filter(item =>
+      item.type === 'CREATE_TRANSACTION' &&
+      item.metadata?.shift_id === shiftId &&
+      item.metadata?.payment_method === 'Cash' &&
+      !onlineIds.has(item.id)
+    )
+    .reduce((sum, item) => sum + (Number(item.metadata?.total_amount) || 0), 0);
+
+  const expectedCash = Math.round(startingCash + onlineCashSum + offlineCashSum);
 
   // Calculate shift duration
   let shiftDuration = '00:00';

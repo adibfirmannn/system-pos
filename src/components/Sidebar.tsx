@@ -8,7 +8,6 @@ import {
   Plus, 
   User, 
   LogOut,
-  Scissors,
   LayoutDashboard,
   ChevronRight
 } from 'lucide-react';
@@ -62,9 +61,11 @@ export default function Sidebar({
       <div className="px-5 pt-6 pb-4 border-b border-line">
         <div className="flex items-center gap-2.5 mb-0.5">
           {/* Logo Icon */}
-          <div className="w-8 h-8 rounded-xl bg-secondary flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.35)] flex-shrink-0">
-            <Scissors className="w-4 h-4 text-white" />
-          </div>
+          <img
+            src="/brand/logo-mark.png"
+            alt="Black Barber"
+            className="w-10 h-10 rounded-full flex-shrink-0"
+          />
           <div>
             <h1 className="text-base font-extrabold text-primary tracking-tight leading-none">Black Barber</h1>
             <p className="text-[9px] font-bold text-secondary uppercase tracking-widest leading-tight mt-0.5 opacity-80">
