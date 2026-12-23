@@ -1,0 +1,218 @@
+// Skema database Supabase (schema public), dibuat dari database live.
+// Project: system-pos-adib. Tanggal: 2026-12-23.
+// Buka di https://dbdiagram.io atau ekstensi DBML di VS Code untuk melihat diagram.
+
+Project system_pos {
+  database_type: 'PostgreSQL'
+}
+
+Table appointments {
+  id uuid [pk, default: `gen_random_uuid()`]
+  customer_id uuid [not null, ref: > customers.id]
+  therapist_id uuid [not null, ref: > therapists.id]
+  service_id uuid [not null, ref: > services.id]
+  appointment_ts timestamptz [not null]
+  status "varchar(30)" [not null, default: `'Scheduled'::character varying`]
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Check constraints:
+  - chk_appointment_status: CHECK (((status)::text = ANY ((ARRAY['Scheduled'::character varying, 'In Progress'::character varying, 'Done'::character varying, 'Cancelled'::character varying])::text[])))
+  '''
+}
+
+Table audit_logs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  table_name "varchar(100)" [not null]
+  record_id uuid [not null]
+  action "varchar(20)" [not null]
+  old_value jsonb
+  new_value jsonb
+  performed_by uuid [ref: > users.id]
+  performed_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Check constraints:
+  - audit_logs_action_check: CHECK (((action)::text = ANY ((ARRAY['INSERT'::character varying, 'UPDATE'::character varying, 'DELETE'::character varying])::text[])))
+  '''
+}
+
+Table cash_shifts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  cashier_id uuid [not null, ref: > users.id]
+  start_time timestamptz [not null, default: `now()`]
+  end_time timestamptz
+  starting_cash "numeric(12,2)" [not null, default: `0.00`]
+  expected_cash "numeric(12,2)" [not null, default: `0.00`]
+  actual_cash "numeric(12,2)"
+  status "varchar(20)" [not null, default: `'Open'::character varying`]
+
+  Note: '''
+  Check constraints:
+  - chk_shift_status: CHECK (((status)::text = ANY ((ARRAY['Open'::character varying, 'Closed'::character varying])::text[])))
+  '''
+}
+
+Table customer_loyalty_ledger {
+  id uuid [pk, default: `gen_random_uuid()`]
+  transaction_id uuid [not null, unique, ref: > transactions.id]
+  customer_id uuid [not null, ref: > customers.id]
+  amount "numeric(12,2)" [not null]
+  visits_count int4 [not null, default: `1`]
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Check constraints:
+  - customer_loyalty_ledger_amount_check: CHECK ((amount >= (0)::numeric))
+  - customer_loyalty_ledger_visits_count_check: CHECK ((visits_count >= 0))
+  '''
+}
+
+Table customers {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nama_lengkap "varchar(150)" [not null]
+  nomor_telepon "varchar(14)" [unique]
+  discount_id uuid [ref: > discounts.id]
+  catatan_khusus text
+  membership_tier "varchar(20)" [not null, default: `'Silver'::character varying`]
+  total_omset "numeric(12,2)" [not null, default: `0.00`]
+  total_kunjungan int4 [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Check constraints:
+  - chk_clean_phone: CHECK (((nomor_telepon)::text ~ '^[0-9]{10,14}$'::text))
+  - chk_membership_tier: CHECK (((membership_tier)::text = ANY ((ARRAY['Silver'::character varying, 'Gold'::character varying, 'Platinum'::character varying])::text[])))
+  - chk_visits_non_negative: CHECK ((total_kunjungan >= 0))
+  '''
+}
+
+Table discounts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nama "varchar(100)" [not null]
+  tipe "varchar(20)" [not null]
+  nilai "numeric(12,2)" [not null]
+  is_active bool [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Check constraints:
+  - discounts_tipe_check: CHECK (((tipe)::text = ANY ((ARRAY['percentage'::character varying, 'nominal'::character varying])::text[])))
+  - discounts_nilai_check: CHECK ((nilai > (0)::numeric))
+  '''
+}
+
+Table services {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nama_layanan "varchar(150)" [not null]
+  harga_jual "numeric(12,2)" [not null]
+  kategori "varchar(100)" [not null]
+  duration_minutes int4 [not null, default: `60`]
+  description text
+  available_offline bool [not null, default: `true`]
+  is_active bool [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Check constraints:
+  - chk_positive_service_price: CHECK ((harga_jual > (0)::numeric))
+  - chk_positive_duration: CHECK ((duration_minutes > 0))
+  '''
+}
+
+Table telemetry_logs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  created_at timestamptz [default: `now()`]
+  event text [not null]
+  queue_depth int4
+  success_count int4
+  fail_count int4
+  device_storage_pct "numeric(5,2)"
+  error_message text
+  metadata jsonb
+}
+
+Table therapists {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nama "varchar(150)" [not null]
+  is_active bool [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table transaction_items {
+  id uuid [pk, default: `gen_random_uuid()`]
+  transaction_id uuid [not null, ref: > transactions.id]
+  service_id uuid [not null, ref: > services.id]
+  price_at_sale "numeric(12,2)" [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table transactions {
+  id uuid [pk]
+  customer_id uuid [ref: > customers.id]
+  appointment_id uuid [ref: > appointments.id]
+  processed_by uuid [not null, ref: > users.id]
+  payment_method "varchar(30)" [not null]
+  offline_sender "varchar(100)"
+  offline_media "varchar(512)"
+  status "varchar(20)" [not null, default: `'Draft'::character varying`]
+  voided_by uuid [ref: > users.id]
+  voided_at timestamptz
+  void_reason text
+  total_amount "numeric(12,2)" [not null, default: `0.00`]
+  shift_id uuid [ref: > cash_shifts.id]
+  created_at timestamptz [not null, default: `now()`]
+  synchronized_at timestamptz
+  discount_id uuid [ref: > discounts.id]
+  discount_amount "numeric(12,2)" [not null, default: `0.00`]
+  updated_at timestamptz [default: `now()`]
+  session_id uuid [default: `gen_random_uuid()`]
+  customer_name "varchar(150)"
+  customer_phone "varchar(20)"
+  metadata jsonb
+
+  Note: '''
+  Check constraints:
+  - chk_payment_method: CHECK (((payment_method)::text = ANY ((ARRAY['Cash'::character varying, 'QRIS'::character varying, 'Bank Transfer'::character varying])::text[])))
+  - chk_transaction_status: CHECK (((status)::text = ANY ((ARRAY['Draft'::character varying, 'Done'::character varying, 'Voided'::character varying])::text[])))
+  '''
+}
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email "varchar(255)" [not null, unique]
+  nama_lengkap "varchar(150)" [not null]
+  is_active bool [not null, default: `true`]
+  role "varchar(50)" [not null]
+  created_at timestamptz [not null, default: `now()`]
+  username "varchar(100)" [not null, unique]
+  password_hash "varchar(255)" [not null]
+  password_salt "varchar(255)" [not null]
+  updated_at timestamptz [default: `now()`]
+
+  Note: '''
+  Check constraints:
+  - chk_user_role: CHECK (((role)::text = ANY ((ARRAY['Owner/Manager'::character varying, 'Kasir/Front Desk'::character varying])::text[])))
+  '''
+}
+
+// Aturan ON DELETE untuk foreign key
+// customers.discount_id -> discounts.id: set null
+// appointments.customer_id -> customers.id: restrict
+// appointments.therapist_id -> therapists.id: restrict
+// appointments.service_id -> services.id: restrict
+// cash_shifts.cashier_id -> users.id: restrict
+// transactions.customer_id -> customers.id: restrict
+// transactions.appointment_id -> appointments.id: set null
+// transactions.processed_by -> users.id: restrict
+// transactions.voided_by -> users.id: set null
+// transactions.shift_id -> cash_shifts.id: restrict
+// transaction_items.transaction_id -> transactions.id: cascade
+// transaction_items.service_id -> services.id: restrict
+// audit_logs.performed_by -> users.id: set null
+// transactions.discount_id -> discounts.id: set null
+// transactions.processed_by -> users.id: restrict
+// customer_loyalty_ledger.transaction_id -> transactions.id: cascade
+// customer_loyalty_ledger.customer_id -> customers.id: cascade
+
+// View (tidak digambar di diagram): v_daily_revenue

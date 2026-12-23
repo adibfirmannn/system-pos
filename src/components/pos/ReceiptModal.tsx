@@ -67,15 +67,15 @@ export default function ReceiptModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-[#261C1D]/40 backdrop-blur-md" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/40 backdrop-blur-md" onClick={onClose} />
       
       {/* Modal Container */}
-      <div className="relative bg-white text-[#6B3A44] max-w-sm w-full rounded-3xl p-6 shadow-premium-lg border border-[#F5E1E4] max-h-[90vh] overflow-y-auto anim-zoom-in">
+      <div className="relative bg-white text-ink-soft max-w-sm w-full rounded-3xl p-6 shadow-premium-lg border border-line max-h-[90vh] overflow-y-auto anim-zoom-in">
         
         {/* Success Header */}
         <div className="flex flex-col items-center text-center no-print">
           <CheckCircle className="text-[#4F8A6B] w-12 h-12 mb-3 animate-bounce" />
-          <h3 className="text-base font-bold text-[#6B3A44]">Transaksi Sukses!</h3>
+          <h3 className="text-base font-bold text-ink-soft">Transaksi Sukses!</h3>
           <p className="text-[10px] text-zinc-500 font-semibold mt-1">
             {isOnline
               ? 'Struk dicetak & data disinkronkan langsung ke database cloud.'
@@ -262,7 +262,7 @@ export default function ReceiptModal({
                 <Heart className="w-2 h-2 text-zinc-900 fill-zinc-900 mt-0.5" />
               </div>
               <div className="text-[7.5px] leading-tight space-y-0.5 pt-0.5 border-t border-zinc-200 border-dotted font-serif">
-                <p className="font-medium text-zinc-800">Follow Instagram Kami: @feninasalonandreflexy</p>
+                <p className="font-medium text-zinc-800">Terima kasih sudah mampir di Black Barber</p>
                 <p className="font-medium text-zinc-800">Layanan Pelanggan: 0812-3456-7890</p>
               </div>
               
@@ -288,7 +288,7 @@ export default function ReceiptModal({
                   value={customCashPaid}
                   onChange={(e) => setCustomCashPaid(e.target.value)}
                   placeholder={grandTotal.toString()}
-                  className="w-full text-xs py-2 pl-8 pr-3 rounded-xl border border-zinc-200 bg-white focus:outline-none focus:border-[#F7477B] text-zinc-900 font-bold shadow-[0_2px_6px_rgba(0,0,0,0.02)]"
+                  className="w-full text-xs py-2 pl-8 pr-3 rounded-xl border border-zinc-200 bg-white focus:outline-none focus:border-secondary text-zinc-900 font-bold shadow-[0_2px_6px_rgba(0,0,0,0.02)]"
                 />
               </div>
               <div className="flex gap-1.5 pt-0.5">
@@ -296,7 +296,7 @@ export default function ReceiptModal({
                   <button
                     key={suggestedVal}
                     onClick={() => setCustomCashPaid(suggestedVal.toString())}
-                    className="px-2.5 py-1 text-[9px] font-bold bg-white border border-zinc-200 text-zinc-700 rounded-lg hover:border-[#F7477B] hover:text-[#F7477B] transition-colors"
+                    className="px-2.5 py-1 text-[9px] font-bold bg-white border border-zinc-200 text-zinc-700 rounded-lg hover:border-secondary hover:text-secondary transition-colors"
                   >
                     Rp {suggestedVal.toLocaleString('id-ID')}
                   </button>
@@ -307,7 +307,7 @@ export default function ReceiptModal({
 
           <button
             onClick={() => window.print()}
-            className="w-full bg-[#F7477B] text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#C0365A] shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
+            className="w-full bg-secondary text-white font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-primary shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
           >
             <FileText className="w-4 h-4" />
             Cetak Struk Thermal
@@ -315,7 +315,7 @@ export default function ReceiptModal({
 
           <button
             onClick={onClose}
-            className="w-full bg-[#FFE4EC] text-[#C0365A] font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#F9A8BF]/40 shadow-premium-sm cursor-pointer transition-all duration-150"
+            className="w-full bg-line text-primary font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-accent/40 shadow-premium-sm cursor-pointer transition-all duration-150"
           >
             Tutup &amp; Mulai Transaksi Baru
           </button>
@@ -323,24 +323,24 @@ export default function ReceiptModal({
           {!showVoidInput ? (
             <button
               onClick={() => setShowVoidInput(true)}
-              className="w-full bg-zinc-50 text-[#C85C5C] font-bold uppercase tracking-wider text-[10px] py-3 rounded-xl hover:bg-rose-50 transition-colors border border-[#F5E1E4] cursor-pointer"
+              className="w-full bg-zinc-50 text-[#C85C5C] font-bold uppercase tracking-wider text-[10px] py-3 rounded-xl hover:bg-rose-50 transition-colors border border-line cursor-pointer"
             >
               Void Transaksi (Pembatalan)
             </button>
           ) : (
-            <div className="bg-[#FAF3F4] border border-[#F5E1E4] rounded-2xl p-3.5 space-y-3.5 mt-2">
+            <div className="bg-tint border border-line rounded-2xl p-3.5 space-y-3.5 mt-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#C85C5C] text-left">Alasan Void Transaksi:</p>
               <input
                 type="text"
                 value={voidReason}
                 onChange={(e) => setVoidReason(e.target.value)}
                 placeholder="Contoh: Salah input harga / Salah item..."
-                className="w-full text-xs p-2.5 rounded-xl border border-[#F5E1E4] bg-white focus:outline-none focus:border-[#D98897] text-[#6B3A44] font-semibold"
+                className="w-full text-xs p-2.5 rounded-xl border border-line bg-white focus:outline-none focus:border-muted text-ink-soft font-semibold"
               />
               <div className="flex gap-2 font-sans">
                 <button
                   onClick={() => setShowVoidInput(false)}
-                  className="flex-1 bg-white border border-[#F5E1E4] text-[#6B3A44] font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-[#FAF3F4]"
+                  className="flex-1 bg-white border border-line text-ink-soft font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-tint"
                 >
                   Batal
                 </button>

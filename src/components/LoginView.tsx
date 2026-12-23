@@ -7,9 +7,10 @@ import {
   Eye,
   EyeOff,
   WifiOff,
-  Loader2
+  Loader2,
+  Scissors
 } from 'lucide-react';
-import loginIllustration from './login_salon_illustration.png';
+import loginIllustration from './login_barber_illustration.svg';
 
 interface LoginViewProps {
   onLogin: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
@@ -47,31 +48,24 @@ export default function LoginView({ onLogin }: LoginViewProps) {
 
   return (
     <div 
-      className="min-h-screen flex items-center justify-center p-4 antialiased font-sans relative overflow-hidden" 
+      className="min-h-screen flex items-center justify-center p-4 antialiased font-sans relative overflow-hidden bg-background" 
       id="login-view"
-      style={{ background: 'linear-gradient(135deg, #FFF0F5 0%, #FAFAFA 50%, #FFF7FA 100%)' }}
     >
-      {/* Background decorative elements */}
-      <div className="absolute top-[-100px] right-[-100px] w-[350px] h-[350px] rounded-full opacity-20 pointer-events-none"
-           style={{ background: 'radial-gradient(circle, #F7477B, transparent 70%)' }} />
-      <div className="absolute bottom-[-80px] left-[-80px] w-[300px] h-[300px] rounded-full opacity-15 pointer-events-none"
-           style={{ background: 'radial-gradient(circle, #F9A8BF, transparent 70%)' }} />
-
       {/* Split Card Container */}
-      <div className="w-full max-w-[840px] bg-white rounded-[32px] shadow-[0_20px_50px_rgba(247,71,123,0.12)] border border-[#FFE4EC] flex flex-col md:grid md:grid-cols-[1.15fr_0.85fr] relative overflow-hidden z-10 anim-zoom-in">
+      <div className="w-full max-w-[840px] bg-white rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.12)] border border-line flex flex-col md:grid md:grid-cols-[1.15fr_0.85fr] relative overflow-hidden z-10 anim-zoom-in">
         
         {/* Left Side: Login Form */}
         <div className="p-8 md:p-12 flex flex-col justify-center">
           
-          {/* Flower Icon & Branding Header */}
+          {/* Icon & Branding Header */}
           <div className="flex flex-col items-start mb-8 text-left">
-            <div className="w-10 h-10 rounded-full bg-[#FFF0F5] border border-[#FFE4EC] flex items-center justify-center mb-4">
-              <span className="text-[#F7477B] text-lg font-serif">✿</span>
+            <div className="w-10 h-10 rounded-full bg-tint border border-line flex items-center justify-center mb-4">
+              <Scissors className="w-5 h-5 text-secondary" />
             </div>
             
-            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight leading-none">AuraDesk</h1>
+            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight leading-none">Black Barber</h1>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-2">
-              Salon &amp; Reflexology Management System
+              Barbershop Management System
             </p>
           </div>
 
@@ -109,7 +103,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onChange={(e) => { setEmail(e.target.value); setErrorMessage(null); }}
                   placeholder="owner@fenina.com"
                   disabled={isLoading}
-                  className="w-full bg-[#FFF9FB] border border-zinc-200 rounded-xl py-3 pl-10 pr-4 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-[#F7477B] focus:ring-2 focus:ring-[rgba(247,71,123,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
+                  className="w-full bg-tint-soft border border-zinc-200 rounded-xl py-3 pl-10 pr-4 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
                 />
               </div>
             </div>
@@ -132,13 +126,13 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onChange={(e) => { setPassword(e.target.value); setErrorMessage(null); }}
                   placeholder="••••••••••••"
                   disabled={isLoading}
-                  className="w-full bg-[#FFF9FB] border border-zinc-200 rounded-xl py-3 pl-10 pr-10 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-[#F7477B] focus:ring-2 focus:ring-[rgba(247,71,123,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
+                  className="w-full bg-tint-soft border border-zinc-200 rounded-xl py-3 pl-10 pr-10 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
                 />
                 <button 
                   type="button" 
                   onClick={() => setShowPassword(!showPassword)}
                   tabIndex={-1}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#F7477B] transition-colors cursor-pointer"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-secondary transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -158,7 +152,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
               id="login-submit-btn"
               type="submit"
               disabled={isLoading || !email || !password}
-              className="w-full bg-[#F7477B] text-white font-bold text-xs h-12 rounded-xl hover:bg-[#C0365A] transition-all shadow-[0_4px_16px_rgba(247,71,123,0.25)] hover:shadow-[0_6px_22px_rgba(247,71,123,0.35)] flex justify-center items-center gap-2 mt-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-widest"
+              className="w-full bg-secondary text-white font-bold text-xs h-12 rounded-xl hover:bg-primary transition-all shadow-[0_4px_16px_rgba(0,0,0,0.25)] hover:shadow-[0_6px_22px_rgba(0,0,0,0.35)] flex justify-center items-center gap-2 mt-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-widest"
             >
               {isLoading ? (
                 <>
@@ -181,14 +175,12 @@ export default function LoginView({ onLogin }: LoginViewProps) {
         </div>
 
         {/* Right Side: 3D Illustration Area */}
-        <div className="hidden md:block relative bg-[#FFF0F5]">
+        <div className="hidden md:block relative bg-tint">
           <img 
             src={loginIllustration} 
-            alt="Salon Treatment Corner"
+            alt="Black Barber"
             className="w-full h-full object-cover"
           />
-          {/* Subtle overlay matching the arched style */}
-          <div className="absolute inset-0 bg-gradient-to-l from-transparent to-[#FFF0F5]/5 pointer-events-none" />
         </div>
 
       </div>

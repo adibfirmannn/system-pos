@@ -1,45 +1,52 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+
   /* ═══════════════════════════════════════════════
-     HOT PINK VIBRANT PALETTE — Referensi Kasir v2
+     BLACK BARBER — palet hitam, putih, abu-abu
      ═══════════════════════════════════════════════ */
-  
+
   /* Core Brand */
   --color-background: #FAFAFA;
   --color-surface: #FFFFFF;
-  --color-primary: #C0365A;          /* deep rose — text/icon primary */
-  --color-secondary: #F7477B;        /* hot pink vivid — CTA, active state */
-  --color-accent: #F9A8BF;           /* soft pink — subtle highlights */
-  
+  --color-primary: #000000;          /* hitam pekat — aksen kuat, hover tombol */
+  --color-secondary: #171717;        /* hitam lembut — CTA, state aktif */
+  --color-accent: #A3A3A3;           /* abu sedang — highlight halus */
+
   /* Semantic */
   --color-success: #16A34A;
   --color-warning: #D97706;
   --color-danger: #DC2626;
   --color-info: #0EA5E9;
-  
-  /* Surface system */
-  --color-border: #FFE4EC;
-  --color-on-background: #1A0A10;
-  --color-surface-dim: #FFF0F5;
-  --color-surface-hover: #FFF7FA;
-  --color-error: #DC2626;
-  --color-tertiary: #F9A8BF;
 
-  /* Sidebar specific */
+  /* Surface & teks */
+  --color-ink: #171717;              /* teks utama */
+  --color-ink-soft: #404040;         /* teks sekunder / judul kecil */
+  --color-muted: #757575;            /* teks pudar, ikon pasif */
+  --color-line: #E5E5E5;             /* border tipis */
+  --color-line-strong: #D4D4D4;      /* border tegas, divider */
+  --color-tint: #F5F5F5;             /* latar kartu / hover */
+  --color-tint-soft: #FAFAFA;        /* latar paling halus */
+  --color-border: #E5E5E5;
+  --color-on-background: #171717;
+  --color-surface-dim: #F5F5F5;
+  --color-surface-hover: #FAFAFA;
+  --color-error: #DC2626;
+  --color-tertiary: #A3A3A3;
+
+  /* Sidebar */
   --color-sidebar-bg: #FFFFFF;
-  --color-sidebar-active-bg: #FFF0F5;
-  --color-sidebar-active-text: #C0365A;
+  --color-sidebar-active-bg: #F5F5F5;
+  --color-sidebar-active-text: #000000;
   --color-sidebar-inactive-text: #6B7280;
-  
-  /* Shadows — pink-tinted */
-  --shadow-premium-sm: 0 2px 8px rgba(247, 71, 123, 0.06);
-  --shadow-premium-md: 0 8px 24px rgba(247, 71, 123, 0.10), 0 2px 6px rgba(247, 71, 123, 0.06);
-  --shadow-premium-lg: 0 16px 48px rgba(247, 71, 123, 0.14), 0 4px 12px rgba(247, 71, 123, 0.08);
-  --shadow-premium-pink: 0 4px 20px rgba(247, 71, 123, 0.30);
+
+  /* Shadows — netral */
+  --shadow-premium-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-premium-md: 0 8px 24px rgba(0, 0, 0, 0.10), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-premium-lg: 0 16px 48px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-premium-pink: 0 4px 20px rgba(0, 0, 0, 0.30);
 }
 
 /* Custom Scrollbar */
@@ -51,27 +58,27 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #F9A8BF;
+  background: var(--color-accent);
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #F7477B;
+  background: var(--color-secondary);
 }
 
 .shadow-plum {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
 }
 
 .shadow-wellness {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
 }
 
 /* =========================================================================
-   BUTTON UTILITIES — Hot Pink Design System v2
+   BUTTON UTILITIES — Black Barber Design System
    ========================================================================= */
 
 .btn-primary {
-  background-color: #F7477B;
+  background-color: var(--color-secondary);
   color: #FFFFFF;
   font-weight: 700;
   border-radius: 9999px;
@@ -80,7 +87,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(247, 71, 123, 0.30);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.30);
   cursor: pointer;
   border: none;
   display: inline-flex;
@@ -89,14 +96,14 @@
 }
 
 .btn-primary:hover {
-  background-color: #C0365A;
-  box-shadow: 0 6px 20px rgba(247, 71, 123, 0.40);
+  background-color: var(--color-primary);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.40);
   transform: translateY(-1px);
 }
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 .btn-primary:disabled {
@@ -107,13 +114,13 @@
 }
 
 .btn-secondary {
-  background-color: #FFF0F5;
-  color: #C0365A;
+  background-color: var(--color-tint);
+  color: var(--color-primary);
   font-weight: 600;
   border-radius: 9999px;
   padding: 0.5rem 1.25rem;
   font-size: 0.75rem;
-  border: 1px solid #FFE4EC;
+  border: 1px solid var(--color-line);
   transition: all 0.2s ease;
   cursor: pointer;
   display: inline-flex;
@@ -122,8 +129,8 @@
 }
 
 .btn-secondary:hover {
-  background-color: #FFE4EC;
-  border-color: #F9A8BF;
+  background-color: var(--color-line);
+  border-color: var(--color-accent);
 }
 
 /* =========================================================================
@@ -133,21 +140,21 @@
 .card-premium {
   background: #FFFFFF;
   border-radius: 1rem;
-  border: 1px solid #FFE4EC;
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.06);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .card-premium:hover {
-  box-shadow: 0 8px 24px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
   transform: translateY(-1px);
 }
 
 /* Input focus ring */
 .input-focus:focus {
   outline: none;
-  border-color: #F7477B;
-  box-shadow: 0 0 0 3px rgba(247, 71, 123, 0.12);
+  border-color: var(--color-secondary);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.12);
 }
 
 /* =========================================================================

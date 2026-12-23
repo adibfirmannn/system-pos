@@ -60,6 +60,12 @@ VALUES (
     TRUE
 ) ON CONFLICT (id) DO NOTHING;
 
+-- Backfill any remaining users (e.g. test seed rows) so NOT NULL can be applied.
+-- These rows get unusable placeholder credentials and cannot log in.
+UPDATE users SET username = split_part(email, '@', 1) WHERE username IS NULL;
+UPDATE users SET password_salt = 'dummy_salt' WHERE password_salt IS NULL;
+UPDATE users SET password_hash = 'dummy_hash' WHERE password_hash IS NULL;
+
 -- Alter constraints to not null
 ALTER TABLE users ALTER COLUMN username SET NOT NULL;
 ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL;
