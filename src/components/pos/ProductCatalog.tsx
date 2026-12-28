@@ -35,13 +35,13 @@ export default function ProductCatalog({
           placeholder="Cari layanan atau kategori di katalog..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-white border border-line rounded-full py-3 pl-11 pr-4 text-xs font-semibold text-gray-700 placeholder-gray-300 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.10)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-all duration-150"
+          className="w-full h-12 bg-white border border-line rounded-full py-3 pl-11 pr-4 text-xs font-semibold text-gray-700 placeholder-gray-300 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.10)] shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-all duration-150"
         />
       </div>
 
       <div className="space-y-4">
         {/* Catalog Header */}
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
             <h2 className="text-sm font-extrabold text-primary flex items-center gap-2 relative">
               <ShoppingBag className="w-4 h-4 text-secondary" />
@@ -51,7 +51,7 @@ export default function ProductCatalog({
             <p className="text-[10px] text-gray-400 font-medium mt-0.5">Pilih layanan dari katalog offline Black Barber.</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 whitespace-nowrap">
           <button
             onClick={onOpenHistory}
             data-testid="pos-history-button"
@@ -62,7 +62,7 @@ export default function ProductCatalog({
           </button>
           <button
             onClick={onOpenCloseShift}
-            className="bg-tint text-primary border border-line hover:bg-secondary hover:text-white hover:border-secondary font-bold px-4 py-2 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+            className="min-h-12 bg-tint text-primary border border-line hover:bg-secondary hover:text-white hover:border-secondary font-bold px-4 py-2 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
           >
             <Lock className="w-3.5 h-3.5" />
             Tutup Shift

@@ -278,7 +278,7 @@ export default function UserManagementView({
               setIsBarberDrawerOpen(true);
             }
           }}
-          className="bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer h-9"
+          className="bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer min-h-12"
         >
           <Plus className="w-4 h-4" />
           {activeTab === 'staff' ? 'Add Staff Account' : 'Tambah Kapster'}
@@ -293,7 +293,7 @@ export default function UserManagementView({
             setSuccessMsg(null);
             setActiveTab('staff');
           }}
-          className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+          className={`min-h-12 flex items-end pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === 'staff'
               ? 'border-muted text-muted'
               : 'border-transparent text-zinc-500 hover:text-ink-soft'
@@ -307,7 +307,7 @@ export default function UserManagementView({
             setSuccessMsg(null);
             setActiveTab('barbers');
           }}
-          className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+          className={`min-h-12 flex items-end pb-2.5 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === 'barbers'
               ? 'border-muted text-muted'
               : 'border-transparent text-zinc-500 hover:text-ink-soft'
@@ -347,7 +347,7 @@ export default function UserManagementView({
                   placeholder="Cari staff berdasarkan nama, username, email..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink-soft focus:outline-none focus:border-muted placeholder:text-zinc-350"
+                  className="w-full h-12 bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink-soft focus:outline-none focus:border-muted placeholder:text-zinc-350"
                 />
               </div>
               <span className="text-[10px] font-bold text-ink-soft font-mono bg-tint px-3 py-1.5 rounded-xl border border-line/50 flex-shrink-0">
@@ -366,37 +366,40 @@ export default function UserManagementView({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-tint/10 border-b border-line text-zinc-400">
-                      <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Lengkap</th>
-                      <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Username</th>
-                      <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Email Address</th>
-                      <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Role RBAC</th>
-                      <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Status</th>
-                      <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
+                      <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Nama Lengkap</th>
+                      <th className="hidden xl:table-cell py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Username</th>
+                      <th className="hidden xl:table-cell py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Email Address</th>
+                      <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Role RBAC</th>
+                      <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Status</th>
+                      <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line/30">
                     {filteredUsers.length > 0 ? (
                       filteredUsers.map((user) => (
                         <tr key={user.id} className="hover:bg-tint/10 transition-colors">
-                          <td className="py-4 px-6">
+                          <td className="py-4 px-5">
                             <div className="flex items-center gap-3">
                               <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shadow-premium-sm ${
                                 user.role === 'Owner/Manager' ? 'bg-ink text-white border border-black/10' : 'bg-tint text-muted border border-line-strong/50'
                               }`}>
                                 {user.nama_lengkap.charAt(0)}
                               </div>
-                              <div>
+                              <div className="min-w-0">
                                 <p className="text-xs font-bold text-ink-soft">{user.nama_lengkap}</p>
+                                {/* Di bawah xl kolom Username & Email disembunyikan, jadi tampil di sini */}
+                                <p className="xl:hidden text-[11px] font-semibold text-zinc-500 font-mono">@{user.username || 'n/a'}</p>
+                                <p className="xl:hidden text-[11px] font-semibold text-zinc-500 break-all">{user.email}</p>
                               </div>
                             </div>
                           </td>
-                          <td className="py-4 px-6 text-xs font-semibold text-zinc-500 font-mono">
+                          <td className="hidden xl:table-cell py-4 px-5 text-xs font-semibold text-zinc-500 font-mono">
                             @{user.username || 'n/a'}
                           </td>
-                          <td className="py-4 px-6 text-xs font-semibold text-zinc-500">
+                          <td className="hidden xl:table-cell py-4 px-5 text-xs font-semibold text-zinc-500">
                             {user.email}
                           </td>
-                          <td className="py-4 px-6">
+                          <td className="py-4 px-5">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[9px] font-bold tracking-wider uppercase border ${
                               user.role === 'Owner/Manager' 
                                 ? 'bg-ink text-white border-transparent shadow-premium-sm' 
@@ -406,21 +409,21 @@ export default function UserManagementView({
                               {user.role}
                             </span>
                           </td>
-                          <td className="py-4 px-6">
+                          <td className="py-4 px-5">
                             <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border ${
                               user.is_active ? 'bg-[#EDF6F2] text-[#244A3A] border-[#D2E3DB]' : 'bg-rose-50 text-rose-700 border-rose-200'
                             }`}>
                               {user.is_active ? 'Aktif' : 'Nonaktif'}
                             </span>
                           </td>
-                          <td className="py-4 px-6 text-right">
+                          <td className="py-4 px-5 text-right">
                             {user.id === 'e0000000-0000-0000-0000-000000000001' ? (
                               <span className="text-[10px] text-zinc-400 font-bold italic">Akun Utama Locked</span>
                             ) : (
                               <button
                                 onClick={() => handleToggleActive(user.id, user.is_active)}
                                 disabled={actionLoading !== null}
-                                className={`px-2.5 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 ml-auto bg-transparent border-none ${
+                                className={`min-h-12 px-3 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 ml-auto bg-transparent border-none ${
                                   user.is_active
                                     ? 'text-rose-600 hover:text-[#C85C5C]'
                                     : 'text-emerald-600 hover:text-emerald-800'
@@ -469,7 +472,7 @@ export default function UserManagementView({
                   placeholder="Cari kapster berdasarkan nama..."
                   value={barberSearchTerm}
                   onChange={(e) => setBarberSearchTerm(e.target.value)}
-                  className="w-full bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink-soft focus:outline-none focus:border-muted placeholder:text-zinc-350"
+                  className="w-full h-12 bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink-soft focus:outline-none focus:border-muted placeholder:text-zinc-350"
                 />
               </div>
               <span className="text-[10px] font-bold text-ink-soft font-mono bg-tint px-3 py-1.5 rounded-xl border border-line/50 flex-shrink-0">
@@ -482,17 +485,17 @@ export default function UserManagementView({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-tint/10 border-b border-line text-zinc-400">
-                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Kapster</th>
-                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Komisi</th>
-                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Status Agenda</th>
-                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
+                    <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Nama Kapster</th>
+                    <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Komisi</th>
+                    <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider">Status Agenda</th>
+                    <th className="py-3.5 px-5 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/30">
                   {filteredBarbers.length > 0 ? (
                     filteredBarbers.map((barber) => (
                       <tr key={barber.id} className="hover:bg-tint/10 transition-colors">
-                        <td className="py-4 px-6">
+                        <td className="py-4 px-5">
                           <div className="flex items-center gap-3">
                             <div className="w-9 h-9 rounded-full bg-tint text-muted border border-line flex items-center justify-center text-xs font-bold shadow-premium-sm">
                               {barber.nama.charAt(0).toUpperCase()}
@@ -502,17 +505,17 @@ export default function UserManagementView({
                             </div>
                           </div>
                         </td>
-                        <td className="py-4 px-6 text-xs font-bold text-ink-soft font-mono" data-testid="barber-commission-rate">
+                        <td className="py-4 px-5 text-xs font-bold text-ink-soft font-mono" data-testid="barber-commission-rate">
                           {Number(barber.commission_rate ?? 0)}%
                         </td>
-                        <td className="py-4 px-6">
+                        <td className="py-4 px-5">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border ${
                             barber.is_active ? 'bg-[#EDF6F2] text-[#244A3A] border-[#D2E3DB]' : 'bg-rose-50 text-rose-700 border-rose-200'
                           }`}>
                             {barber.is_active ? 'Aktif' : 'Nonaktif'}
                           </span>
                         </td>
-                        <td className="py-4 px-6 text-right">
+                        <td className="py-4 px-5 text-right">
                           <div className="flex items-center justify-end gap-3.5">
                             <button
                               onClick={() => {
@@ -531,7 +534,7 @@ export default function UserManagementView({
                             <button
                               onClick={() => handleToggleBarberActive(barber)}
                               disabled={actionLoading !== null}
-                              className={`px-2.5 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 bg-transparent border-none ${
+                              className={`min-h-12 px-3 py-1 text-xs font-bold hover:underline cursor-pointer flex items-center gap-1 bg-transparent border-none ${
                                 barber.is_active
                                   ? 'text-rose-600 hover:text-[#C85C5C]'
                                   : 'text-emerald-600 hover:text-emerald-800'

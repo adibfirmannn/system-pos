@@ -33,7 +33,7 @@ export default function PaymentSelector({
                 key={tab.id}
                 type="button"
                 onClick={() => setPaymentMethod(tab.id)}
-                className={`flex-1 min-h-[40px] py-2 text-xs font-bold uppercase rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer border-none ${
+                className={`flex-1 min-h-12 py-2 text-xs font-bold uppercase rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 cursor-pointer border-none ${
                   isActive
                     ? 'bg-secondary shadow-[0_4px_14px_rgba(0,0,0,0.30)] text-white'
                     : 'bg-transparent text-gray-400 hover:bg-white/60 hover:text-primary'

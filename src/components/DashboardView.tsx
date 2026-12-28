@@ -632,7 +632,7 @@ export default function DashboardView({
                     <button
                       key={scale}
                       onClick={() => setTimeScale(scale)}
-                      className={`text-[9px] font-bold px-2.5 py-1 rounded-md transition-all uppercase tracking-wider cursor-pointer ${
+                      className={`min-h-12 text-[10px] font-bold px-3 py-1 rounded-md transition-all uppercase tracking-wider cursor-pointer ${
                         timeScale === scale
                           ? 'bg-secondary text-white shadow-[0_2px_8px_rgba(0,0,0,0.30)]'
                           : 'text-primary/60 hover:text-primary hover:bg-white/80'
@@ -996,7 +996,7 @@ export default function DashboardView({
         <section className="bg-white border border-line rounded-2xl p-4 shadow-premium-sm">
           <button 
             onClick={() => setIsSystemDiagnosticsOpen(!isSystemDiagnosticsOpen)}
-            className="w-full flex justify-between items-center text-xs font-bold text-ink-soft uppercase tracking-wider cursor-pointer"
+            className="w-full min-h-12 flex justify-between items-center text-xs font-bold text-ink-soft uppercase tracking-wider cursor-pointer"
           >
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4.5 h-4.5 text-[#C5A880]" />

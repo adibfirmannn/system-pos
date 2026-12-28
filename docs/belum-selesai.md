@@ -3,7 +3,7 @@
 ## Fitur
 
 - Cetak struk lewat Bluetooth (saat ini hanya pratinjau cetak browser).
-- Tata letak penuh untuk tablet. Papan antrean sudah dicek di 768px dan 1280px, tetapi sidebar 260px masih tampil di portrait dan teks header patah dua baris. Belum diuji di tablet Android sungguhan.
+- Tampilan tablet: tombol minimal 48px dan menu samping ringkas sudah ada (doc 07). Sisa: isi modal/form belum dicek 48px, dan belum diuji di tablet Android sungguhan.
 - Stok produk dan produk ritel.
 - Kategori layanan di katalog masih kategori salon dari AuraDesk.
 - G-08 sisa: refund (pengembalian dana) untuk nota hari sebelumnya. Void hanya untuk nota hari ini dan wajib online.
