@@ -171,7 +171,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
   return (
     <div className="bg-white border border-line rounded-2xl shadow-premium-md overflow-hidden flex flex-col font-sans">
       {/* Header */}
-      <div className="bg-white border-b border-line/60 px-6 py-4.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white border-b border-line/60 px-4 sm:px-6 py-4.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-tint flex items-center justify-center text-muted">
             <Database className="w-5 h-5" />
@@ -193,7 +193,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
             <button
               onClick={handleForceSync}
               disabled={loading || activeQueue.length === 0}
-              className={`px-4 py-2 bg-tint text-muted border border-line hover:bg-muted hover:text-white disabled:opacity-55 transition-all rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-premium-sm`}
+              className={`min-h-12 px-4 py-2 bg-tint text-muted border border-line hover:bg-muted hover:text-white disabled:opacity-55 transition-all rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-premium-sm`}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Force Sync
@@ -203,10 +203,11 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-line/50 bg-tint/20 px-4">
+      {/* Di layar sempit tab digeser ke samping, label tidak patah baris */}
+      <div className="flex overflow-x-auto border-b border-line/50 bg-tint/20 px-2 sm:px-4">
         <button
           onClick={() => setActiveTab('active')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`min-h-12 shrink-0 whitespace-nowrap px-3 sm:px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
             activeTab === 'active' 
               ? 'border-muted text-muted' 
               : 'border-transparent text-zinc-400 hover:text-muted'
@@ -223,7 +224,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
         <button
           onClick={() => setActiveTab('quarantine')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`min-h-12 shrink-0 whitespace-nowrap px-3 sm:px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
             activeTab === 'quarantine' 
               ? 'border-muted text-muted' 
               : 'border-transparent text-zinc-400 hover:text-muted'
@@ -240,7 +241,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
         <button
           onClick={() => setActiveTab('metrics')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`min-h-12 shrink-0 whitespace-nowrap px-3 sm:px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
             activeTab === 'metrics' 
               ? 'border-muted text-muted' 
               : 'border-transparent text-zinc-400 hover:text-muted'
@@ -252,7 +253,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
       </div>
 
       {/* Content */}
-      <div className="p-6 min-h-[220px] bg-white">
+      <div className="p-4 sm:p-6 min-h-[220px] bg-white">
         {/* Active Tab */}
         {activeTab === 'active' && (
           <div className="space-y-4">
@@ -458,7 +459,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
             </div>
             <button
               onClick={handleClearAll}
-              className="flex-shrink-0 px-4 py-2 bg-white text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white transition-all rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-premium-sm"
+              className="flex-shrink-0 min-h-12 px-4 py-2 bg-white text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white transition-all rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-premium-sm"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Clear Inspector

@@ -149,7 +149,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
         {userRole !== 'Kapster' ? (
           <button 
             onClick={handleOpenDrawer}
-            className="flex items-center gap-1.5 px-4 py-2 bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer h-9"
+            className="min-h-12 flex items-center gap-1.5 px-4 py-2 bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold rounded-xl shadow-premium-sm text-xs cursor-pointer h-9"
           >
             <Plus className="w-4 h-4" />
             Add New Service
@@ -168,7 +168,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
             <button
               key={cat}
               onClick={() => setActiveCategory(cat)}
-              className={`font-bold text-xs pb-3.5 px-2 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
+              className={`min-h-12 flex items-end font-bold text-xs pb-3.5 px-2 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
                 activeCategory === cat ? 'text-muted border-muted' 
                   : 'text-zinc-400 border-transparent hover:text-muted'
               }`}
@@ -185,7 +185,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
             placeholder="Cari layanan..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold focus:outline-none focus:border-muted text-ink-soft placeholder:text-zinc-300"
+            className="w-full h-12 bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold focus:outline-none focus:border-muted text-ink-soft placeholder:text-zinc-300"
           />
         </div>
       </div>

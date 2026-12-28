@@ -789,7 +789,7 @@ export default function POSTerminalView({
               value={operatorNameInput}
               onChange={(e) => setOperatorNameInput(e.target.value)}
               placeholder="Masukkan nama operator..."
-              className={`w-full bg-tint-soft border rounded-xl py-3.5 px-4 text-xs font-semibold text-gray-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.12)] transition-all ${
+              className={`w-full h-12 bg-tint-soft border rounded-xl py-3.5 px-4 text-xs font-semibold text-gray-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.12)] transition-all ${
                 operatorNameInput.length > 0 && !isOperatorNameValid
                   ? 'border-red-400'
                   : 'border-line'
@@ -813,7 +813,7 @@ export default function POSTerminalView({
                 value={startingCashInput}
                 onChange={(e) => setStartingCashInput(e.target.value)}
                 placeholder="0"
-                className="w-full bg-tint-soft border border-line rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-gray-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.12)] transition-all"
+                className="w-full h-12 bg-tint-soft border border-line rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-gray-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.12)] transition-all"
               />
             </div>
           </div>
@@ -822,7 +822,7 @@ export default function POSTerminalView({
             onClick={handleOpenShift}
             disabled={!isOpenShiftReady}
             id="open-shift-btn"
-            className="w-full bg-secondary text-white font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-primary shadow-[0_4px_20px_rgba(0,0,0,0.35)] hover:shadow-[0_6px_28px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
+            className="w-full min-h-12 bg-secondary text-white font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-primary shadow-[0_4px_20px_rgba(0,0,0,0.35)] hover:shadow-[0_6px_28px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
           >
             Buka Shift &amp; Jualan
           </button>
@@ -838,7 +838,7 @@ export default function POSTerminalView({
   }
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row gap-6 h-full max-w-[1280px] mx-auto w-full overflow-hidden bg-[#FAFAFA] font-sans relative" id="pos-terminal-view">
+    <div className="flex-1 flex flex-col md:flex-row gap-4 lg:gap-6 h-full max-w-[1280px] mx-auto w-full overflow-hidden bg-[#FAFAFA] font-sans relative" id="pos-terminal-view">
       
       {/* Print stylesheet */}
       <style dangerouslySetInnerHTML={{
@@ -921,7 +921,8 @@ export default function POSTerminalView({
 
       {/* RIGHT COLUMN: Cart Panel (Statis di desktop, Bottom Sheet di mobile) */}
       {!isMobile ? (
-        <div className="w-[380px] lg:w-[420px] flex-shrink-0">
+        <div className="w-[300px] lg:w-[320px] xl:w-[400px] flex-shrink-0">
+          {/* Tablet portrait: keranjang 300px di samping katalog, supaya katalog tidak terpotong */}
           <CartPanel
             cart={cart}
             removeFromCart={removeFromCart}
@@ -966,13 +967,15 @@ export default function POSTerminalView({
                 </div>
                 <button 
                   onClick={() => setIsMobileCartOpen(false)} 
-                  className="text-zinc-400 hover:text-ink-soft font-bold p-1 bg-white border border-line rounded-full w-8 h-8 flex items-center justify-center shadow-sm cursor-pointer"
+                  aria-label="Tutup keranjang"
+                  className="text-zinc-400 hover:text-ink-soft font-bold bg-white border border-line rounded-full w-12 h-12 -mr-2 flex items-center justify-center shadow-sm cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-4 pb-20">
+              <div className="flex-1 overflow-y-auto p-4 pb-8">
                 <CartPanel
+                  inSheet
                   cart={cart}
                   removeFromCart={removeFromCart}
                   barbers={barbers}
@@ -1017,7 +1020,7 @@ export default function POSTerminalView({
       {!isHistoryOpen && isMobile && cart.length > 0 && !isMobileCartOpen && (
         <button 
           onClick={() => setIsMobileCartOpen(true)}
-          className="fixed bottom-20 right-5 z-40 bg-gradient-to-r from-secondary to-primary text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
+          className="fixed bottom-5 right-5 z-40 min-h-12 bg-gradient-to-r from-secondary to-primary text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>

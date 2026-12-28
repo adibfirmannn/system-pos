@@ -35,6 +35,11 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editCustomerId, setEditCustomerId] = useState<string | null>(null);
   const [activeMenuCustomerId, setActiveMenuCustomerId] = useState<string | null>(null);
+  // Posisi menu titik-3 (fixed, relatif ke layar). Menu tidak boleh absolute di dalam tabel
+  // karena pembungkus tabel overflow-x-auto memotong menu di baris paling bawah.
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const MENU_HEIGHT = 108; // 2 item × 48px + padding
+  const closeMenu = () => { setActiveMenuCustomerId(null); setMenuPos(null); };
 
   // RBAC logic to determine edit/registration privileges based on allowlist
   const canEditCustomer = userRole === 'Owner/Manager' || userRole === 'Kasir/Front Desk';
@@ -219,7 +224,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
           {canEditCustomer ? (
             <button 
               onClick={openNewCustomerDrawer}
-              className="bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer"
+              className="min-h-12 bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Register New Client
@@ -297,7 +302,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
               <select 
                 value={selectedTier}
                 onChange={(e) => setSelectedTier(e.target.value)}
-                className="pl-8 pr-8 py-2 bg-white border border-line rounded-xl text-xs focus:outline-none focus:border-muted appearance-none cursor-pointer text-ink-soft font-bold min-w-[130px]"
+                className="h-12 pl-8 pr-8 py-2 bg-white border border-line rounded-xl text-xs focus:outline-none focus:border-muted appearance-none cursor-pointer text-ink-soft font-bold min-w-[130px]"
               >
                 <option>All Tiers</option>
                 <option>Platinum</option>
@@ -315,7 +320,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                 placeholder="Cari pelanggan berdasarkan nama, telepon..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink-soft focus:outline-none focus:border-muted placeholder:text-zinc-300"
+                className="w-full h-12 bg-white border border-line rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-ink-soft focus:outline-none focus:border-muted placeholder:text-zinc-300"
               />
             </div>
           </div>
@@ -374,27 +379,41 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                           <button 
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveMenuCustomerId(activeMenuCustomerId === customer.id ? null : customer.id);
+                              if (activeMenuCustomerId === customer.id) { closeMenu(); return; }
+                              const r = e.currentTarget.getBoundingClientRect();
+                              const right = window.innerWidth - r.right;
+                              const openUp = window.innerHeight - r.bottom < MENU_HEIGHT + 8;
+                              setMenuPos(openUp ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
+                              setActiveMenuCustomerId(customer.id);
                             }}
-                            className="text-muted hover:text-ink-soft transition-colors p-1.5 rounded-full hover:bg-tint cursor-pointer"
+                            aria-label={`Aksi untuk ${customer.name}`}
+                            aria-haspopup="menu"
+                            aria-expanded={activeMenuCustomerId === customer.id}
+                            className="w-12 h-12 -my-3 -mr-3 inline-flex items-center justify-center text-muted hover:text-ink-soft transition-colors rounded-full hover:bg-tint cursor-pointer"
                           >
                             <MoreVertical className="w-4 h-4" />
                           </button>
                           
-                          {activeMenuCustomerId === customer.id && (
+                          {activeMenuCustomerId === customer.id && menuPos && (
                             <>
                               <div 
-                                className="fixed inset-0 z-10 cursor-default" 
-                                onClick={() => setActiveMenuCustomerId(null)}
+                                className="fixed inset-0 z-40 cursor-default" 
+                                onClick={closeMenu}
+                                onWheel={closeMenu}
+                                onTouchMove={closeMenu}
                               />
-                              <div className="absolute right-6 mt-1 w-36 bg-white border border-line rounded-xl shadow-premium-lg py-1 z-20 text-left overflow-hidden">
+                              <div
+                                role="menu"
+                                style={{ top: menuPos.top, bottom: menuPos.bottom, right: menuPos.right }}
+                                className="fixed w-44 bg-white border border-line rounded-xl shadow-premium-lg py-1 z-50 text-left overflow-hidden"
+                              >
                                 <button
                                   type="button"
                                   onClick={() => {
                                     openEditCustomerDrawer(customer);
-                                    setActiveMenuCustomerId(null);
+                                    closeMenu();
                                   }}
-                                  className="w-full px-4 py-2 text-xs font-bold text-ink-soft hover:bg-tint/30 hover:text-muted transition-colors flex items-center gap-2 cursor-pointer border-none text-left"
+                                  className="w-full min-h-12 px-4 py-2 text-xs font-bold text-ink-soft hover:bg-tint/30 hover:text-muted transition-colors flex items-center gap-2 cursor-pointer border-none text-left"
                                 >
                                   Edit Pelanggan
                                 </button>
@@ -402,12 +421,12 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setActiveMenuCustomerId(null);
+                                      closeMenu();
                                       if (window.confirm(`Apakah Anda yakin ingin menghapus pelanggan "${customer.name}"?`)) {
                                         onDeleteCustomer(customer.id);
                                       }
                                     }}
-                                    className="w-full px-4 py-2 text-xs font-bold text-[#C85C5C] hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer border-none text-left border-t border-line/50"
+                                    className="w-full min-h-12 px-4 py-2 text-xs font-bold text-[#C85C5C] hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer border-none text-left border-t border-line/50"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                     Hapus Pelanggan
@@ -438,10 +457,10 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
         <div className="px-6 py-3.5 bg-tint/10 border-t border-line flex justify-between items-center text-xs text-zinc-500 font-semibold">
           <p>Menampilkan 1-{filteredCustomers.length} dari {customers.length} pelanggan</p>
           <div className="flex gap-2">
-            <button className="p-1 rounded-lg text-zinc-300 hover:bg-tint disabled:opacity-30 cursor-pointer" disabled>
+            <button aria-label="Halaman sebelumnya" className="w-12 h-12 flex items-center justify-center rounded-lg text-zinc-300 hover:bg-tint disabled:opacity-30 cursor-pointer" disabled>
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button className="p-1 rounded-lg text-zinc-500 hover:bg-tint cursor-pointer">
+            <button aria-label="Halaman berikutnya" className="w-12 h-12 flex items-center justify-center rounded-lg text-zinc-500 hover:bg-tint cursor-pointer">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>

@@ -286,12 +286,12 @@ export default function AppointmentsView({
         </div>
 
         <div className="flex flex-wrap gap-2.5 items-center justify-between md:justify-end">
-          <div className="flex items-center gap-1 bg-tint-soft px-3 py-1.5 rounded-xl border border-line">
-            <button className="p-1 hover:bg-white rounded-lg transition-colors cursor-pointer text-muted">
+          <div className="flex items-center gap-1 bg-tint-soft px-1 rounded-xl border border-line">
+            <button aria-label="Hari sebelumnya" className="w-12 h-12 shrink-0 flex items-center justify-center hover:bg-white rounded-lg transition-colors cursor-pointer text-muted">
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <span className="font-bold text-xs text-ink-soft px-2 font-mono">{selectedDate}</span>
-            <button className="p-1 hover:bg-white rounded-lg transition-colors cursor-pointer text-muted">
+            <button aria-label="Hari berikutnya" className="w-12 h-12 shrink-0 flex items-center justify-center hover:bg-white rounded-lg transition-colors cursor-pointer text-muted">
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -299,7 +299,7 @@ export default function AppointmentsView({
           <div className="flex gap-1 bg-tint-soft p-1 rounded-xl border border-line">
             <button 
               onClick={() => setViewMode('Hari')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`min-h-12 px-4 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Hari' 
                   ? 'bg-white shadow-premium-sm text-muted border border-line/50 font-bold' 
                   : 'text-ink-soft hover:text-muted opacity-80'
@@ -309,7 +309,7 @@ export default function AppointmentsView({
             </button>
             <button 
               onClick={() => setViewMode('Minggu')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`min-h-12 px-4 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Minggu' 
                   ? 'bg-white shadow-premium-sm text-muted border border-line/50 font-bold' 
                   : 'text-ink-soft hover:text-muted opacity-80'
@@ -321,7 +321,7 @@ export default function AppointmentsView({
 
           <button 
             onClick={() => setIsDrawerOpen(true)}
-            className="bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
+            className="min-h-12 bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
           >
             <Plus className="w-4 h-4" />
             New Booking
@@ -548,7 +548,8 @@ export default function AppointmentsView({
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-zinc-400 hover:text-ink-soft p-1.5 rounded-full hover:bg-tint transition-colors cursor-pointer"
+                aria-label="Tutup"
+                className="w-12 h-12 -mr-3 flex items-center justify-center text-zinc-400 hover:text-ink-soft rounded-full hover:bg-tint transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -733,7 +734,8 @@ export default function AppointmentsView({
                 </h3>
                 <button 
                   onClick={() => setSelectedAppIdForAction(null)}
-                  className="text-zinc-400 hover:text-ink-soft p-1 rounded-full hover:bg-tint transition-colors cursor-pointer"
+                  aria-label="Tutup"
+                  className="w-12 h-12 -mr-3 flex items-center justify-center text-zinc-400 hover:text-ink-soft rounded-full hover:bg-tint transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

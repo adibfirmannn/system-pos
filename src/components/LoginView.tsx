@@ -103,7 +103,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onChange={(e) => { setEmail(e.target.value); setErrorMessage(null); }}
                   placeholder="owner@fenina.com"
                   disabled={isLoading}
-                  className="w-full bg-tint-soft border border-zinc-200 rounded-xl py-3 pl-10 pr-4 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
+                  className="w-full h-12 bg-tint-soft border border-zinc-200 rounded-xl py-3 pl-10 pr-4 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
                 />
               </div>
             </div>
@@ -126,13 +126,14 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onChange={(e) => { setPassword(e.target.value); setErrorMessage(null); }}
                   placeholder="••••••••••••"
                   disabled={isLoading}
-                  className="w-full bg-tint-soft border border-zinc-200 rounded-xl py-3 pl-10 pr-10 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
+                  className="w-full h-12 bg-tint-soft border border-zinc-200 rounded-xl py-3 pl-10 pr-10 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-[rgba(0,0,0,0.08)] transition-all disabled:opacity-60 disabled:cursor-not-allowed placeholder:text-zinc-300"
                 />
                 <button 
                   type="button" 
                   onClick={() => setShowPassword(!showPassword)}
                   tabIndex={-1}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-secondary transition-colors cursor-pointer"
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center text-zinc-400 hover:text-secondary transition-colors cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>

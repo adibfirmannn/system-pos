@@ -15,17 +15,10 @@ import {
   Sliders,
   AlertCircle,
   CheckCircle,
-  Users,
-  ShoppingBag,
-  Calendar,
-  Menu,
-  LayoutDashboard,
-  Bookmark,
-  LogOut,
-  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
   Download,
-  Smartphone,
-  Armchair
+  Smartphone
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
@@ -124,11 +117,15 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState('pos');
   const [discounts, setDiscounts] = useState<Discount[]>([]);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Tablet sempit (768–1023px): sidebar yang dibuka menimpa konten, bukan mendorongnya.
+  const [isNarrow, setIsNarrow] = useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
+  // Sidebar penuh (260px) atau rel ikon (72px). Awalnya penuh di layar ≥1024px, rel di tablet portrait.
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
 
   useEffect(() => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 768);
+      setIsNarrow(window.innerWidth < 1024);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -1371,7 +1368,12 @@ export default function App() {
 
   const handleTabChange = (tab: string) => {
     setCurrentTab(tab);
+    // Di tablet sempit sidebar menimpa konten; tutup lagi setelah pindah menu.
+    if (isNarrow) setIsSidebarExpanded(false);
   };
+
+  // Di bawah 1024px (tablet portrait dan HP) sidebar yang dibuka menimpa konten.
+  const sidebarOverlay = isNarrow && isSidebarExpanded;
 
   // Helper title strings
   const getTabTitle = () => {
@@ -1417,11 +1419,23 @@ export default function App() {
         onTabChange={handleTabChange} 
         onLogout={handleLogout} 
         userRole={userRole}
+        expanded={isSidebarExpanded}
+        mobile={isMobile}
         currentUser={currentUser}
       />
 
+      {/* Latar gelap saat sidebar dibuka di layar <1024px; ketuk untuk menutup */}
+      {sidebarOverlay && (
+        <div
+          className="fixed inset-0 z-30 bg-black/30"
+          onClick={() => setIsSidebarExpanded(false)}
+          aria-hidden="true"
+          data-testid="sidebar-backdrop"
+        />
+      )}
+
       {/* Main Content Workspace viewport */}
-      <main className={`${isMobile ? 'ml-0 pb-20' : 'ml-[260px]'} flex-1 flex flex-col h-screen bg-tint-soft relative z-0`}>
+      <main className={`${isMobile ? 'ml-0' : isSidebarExpanded && !isNarrow ? 'ml-[260px]' : 'ml-[72px]'} transition-[margin] duration-200 flex-1 min-w-0 flex flex-col h-screen bg-tint-soft relative z-0`}>
         
         {hardFailure && (
           <div className="bg-rose-700 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
@@ -1433,7 +1447,7 @@ export default function App() {
             </div>
             <button
               onClick={() => setHardFailure(null)}
-              className="bg-white text-rose-800 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
+              className="min-h-12 bg-white text-rose-800 px-4 py-1 rounded text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
             >
               Dismiss
             </button>
@@ -1494,7 +1508,7 @@ export default function App() {
             </div>
             <button
               onClick={() => setCurrentTab('settings')}
-              className="bg-white text-red-700 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-red-50 uppercase tracking-widest cursor-pointer"
+              className="min-h-12 bg-white text-red-700 px-4 py-1 rounded text-[10px] font-bold shadow hover:bg-red-50 uppercase tracking-widest cursor-pointer"
             >
               Buka Pengaturan IT
             </button>
@@ -1502,14 +1516,24 @@ export default function App() {
         )}
 
         {/* Unified Elegant TopNavBar Header */}
-        <header className="bg-white border-b border-line-strong flex justify-between items-center px-10 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm">
-          <div className="flex items-center gap-4">
-            <span className="text-xs font-bold uppercase tracking-widest text-muted select-none font-mono">Black Barber</span>
-            <div className="h-4 w-[1px] bg-line-strong" />
-            <span className="text-xs font-semibold text-outline uppercase tracking-wider font-mono">Console View</span>
+        <header className="bg-white border-b border-line-strong flex justify-between items-center gap-3 px-4 lg:px-10 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm">
+          <div className="flex items-center gap-2 lg:gap-4">
+            <button
+                onClick={() => setIsSidebarExpanded((v) => !v)}
+                aria-label={isSidebarExpanded ? 'Tutup menu samping' : 'Buka menu samping'}
+                aria-expanded={isSidebarExpanded}
+                title={isSidebarExpanded ? 'Tutup menu samping' : 'Buka menu samping'}
+                data-testid="sidebar-toggle"
+                className="w-12 h-12 -ml-2 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors cursor-pointer"
+              >
+                {isSidebarExpanded ? <PanelLeftClose className="w-5 h-5" /> : <PanelLeftOpen className="w-5 h-5" />}
+              </button>
+            <span className="text-xs font-bold uppercase tracking-widest text-muted select-none font-mono whitespace-nowrap">Black Barber</span>
+            <div className="hidden lg:block h-4 w-[1px] bg-line-strong" />
+            <span className="hidden lg:inline text-xs font-semibold text-outline uppercase tracking-wider font-mono">Console View</span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 lg:gap-4">
             
             {/* Interactive Network status Simulation tool removed */}
 
@@ -1517,37 +1541,39 @@ export default function App() {
             {isOnline ? (
               <div className="bg-green-50 text-green-700 font-bold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 border border-green-200 select-none anim-fade-in font-mono">
                 <CheckCircle className="w-3.5 h-3.5" />
-                <span>Supabase Connected</span>
+                <span className="whitespace-nowrap"><span className="lg:hidden">Online</span><span className="hidden lg:inline">Supabase Connected</span></span>
               </div>
             ) : (
               <div className="bg-error-container text-ink-soft font-semibold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border border-error/10 select-none anim-pulse font-mono">
                 <CloudOff className="w-3.5 h-3.5 text-error" />
-                <span>{pendingSyncCount} Antrean Offline (IndexedDB)</span>
+                <span className="whitespace-nowrap">{pendingSyncCount} Antrean Offline<span className="hidden lg:inline"> (IndexedDB)</span></span>
               </div>
             )}
 
             {/* User Session Badge — menampilkan nama & role dari Supabase Auth JWT */}
-            <div className="flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-lg border border-line-strong/60">
+            {/* Di HP nama & role sudah ada di menu samping, jadi badge disembunyikan supaya header muat */}
+            <div className="hidden sm:flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-lg border border-line-strong/60">
               <User className="w-3.5 h-3.5 text-primary flex-shrink-0" />
               <div className="flex flex-col leading-none">
                 <span className="text-[11px] font-bold text-ink-soft truncate max-w-[120px]">
                   {currentUser.nama_lengkap || currentUser.email}
                 </span>
-                <span className="text-xs font-semibold text-outline font-mono uppercase tracking-wider">
+                <span className="text-xs font-semibold text-outline font-mono uppercase tracking-wider whitespace-nowrap">
                   {currentUser.role}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 border-l border-outline-variant/60 pl-4">
+            <div className="flex items-center gap-1.5 border-l border-outline-variant/60 pl-2 lg:pl-4">
               <button 
                 onClick={() => setNotificationsCount(0)}
-                className="text-on-surface-variant hover:text-primary transition-colors hover:bg-surface-container-high p-2 rounded-full relative cursor-pointer"
+                className="text-on-surface-variant hover:text-primary transition-colors hover:bg-surface-container-high w-12 h-12 flex items-center justify-center rounded-full relative cursor-pointer"
                 title="Notifications Log"
+                aria-label="Notifikasi"
               >
                 <Bell className="w-4 h-4" />
                 {notificationsCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary rounded-full" />
+                  <span className="absolute top-3 right-3 w-2 h-2 bg-primary rounded-full" />
                 )}
               </button>
             </div>
@@ -1555,7 +1581,7 @@ export default function App() {
         </header>
 
         {/* Dynamic Inner Tab Viewport Router block */}
-        <div className="flex-grow p-8 overflow-y-auto max-w-[1280px] mx-auto w-full pb-16">
+        <div className="flex-grow min-w-0 p-4 lg:p-8 overflow-y-auto max-w-[1280px] mx-auto w-full pb-16">
           
           {/* Notifications Panel overlay when new messages arrive */}
           {notificationsCount > 0 && (
@@ -1565,7 +1591,7 @@ export default function App() {
                   <Bell className="w-3.5 h-3.5" />
                   Notifikasi Sistem Terkini
                 </span>
-                <button onClick={() => setNotificationsCount(0)} className="text-[10px] text-outline hover:underline font-bold">
+                <button onClick={() => setNotificationsCount(0)} className="min-h-12 px-3 -my-4 -mr-3 rounded-full text-[10px] text-outline hover:underline font-bold cursor-pointer">
                   Sembunyikan
                 </button>
               </div>
@@ -1617,6 +1643,7 @@ export default function App() {
           {currentTab === 'pos' && (
             userRole !== 'Kapster' ? (
               <POSTerminalView 
+                isMobile={isMobile}
                 treatments={treatments.filter(t => t.is_active !== false)} 
                 onAddTransaction={handleNewTransaction}
                 customers={customers}
@@ -1849,7 +1876,7 @@ export default function App() {
                     </div>
                     <button 
                       onClick={installApp}
-                      className="bg-secondary text-white hover:bg-primary font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-[0_4px_14px_rgba(0,0,0,0.20)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.30)] flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
+                      className="min-h-12 bg-secondary text-white hover:bg-primary font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-[0_4px_14px_rgba(0,0,0,0.20)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.30)] flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
                     >
                       <Download className="w-4 h-4" />
                       Pasang Aplikasi
@@ -1940,109 +1967,6 @@ export default function App() {
                 className="bg-muted text-white font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 cursor-pointer"
               >
                 Tutup Viewer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {isMobile && (
-        <div className="fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-line-strong flex justify-around items-center z-40 shadow-lg px-2">
-          <button 
-            onClick={() => { setCurrentTab('pos'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'pos' && !isMobileMenuOpen ? 'text-primary font-bold' : 'text-gray-400'}`}
-          >
-            <ShoppingBag className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Terminal POS</span>
-          </button>
-          <button 
-            onClick={() => { setCurrentTab('queue'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'queue' && !isMobileMenuOpen ? 'text-primary font-bold' : 'text-gray-400'}`}
-          >
-            <Armchair className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Antrean</span>
-          </button>
-          <button 
-            onClick={() => { setCurrentTab('appointments'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-primary font-bold' : 'text-gray-400'}`}
-          >
-            <Calendar className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Janji Temu</span>
-          </button>
-          <button 
-            onClick={() => { setCurrentTab('customers'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-primary font-bold' : 'text-gray-400'}`}
-          >
-            <Users className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Pelanggan</span>
-          </button>
-          <button 
-            onClick={() => setIsMobileMenuOpen(true)}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${isMobileMenuOpen ? 'text-primary font-bold' : 'text-gray-400'}`}
-          >
-            <Menu className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Lainnya</span>
-          </button>
-        </div>
-      )}
-
-      {/* Drawer Menu Lainnya */}
-      {isMobile && isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs">
-          <div className="absolute inset-0" onClick={() => setIsMobileMenuOpen(false)} />
-          <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl max-h-[70vh] overflow-y-auto space-y-5">
-            <div className="flex justify-between items-center pb-2 border-b border-line">
-              <h3 className="text-sm font-bold text-ink-soft uppercase tracking-wider">Black Barber Menu</h3>
-              <button onClick={() => setIsMobileMenuOpen(false)} className="text-zinc-400 hover:text-zinc-600 font-bold p-1">✕</button>
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              {userRole === 'Owner/Manager' && (
-                <button 
-                  onClick={() => { setCurrentTab('dashboard'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'dashboard' ? 'bg-tint border-line-strong text-primary font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
-                >
-                  <LayoutDashboard className="w-4 h-4 text-secondary" />
-                  <span>Dashboard</span>
-                </button>
-              )}
-              <button 
-                onClick={() => { setCurrentTab('catalog'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-tint border-line-strong text-primary font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
-              >
-                <Bookmark className="w-4 h-4 text-secondary" />
-                <span>Katalog Layanan</span>
-              </button>
-              {userRole === 'Owner/Manager' && (
-                <button 
-                  onClick={() => { setCurrentTab('users'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'users' ? 'bg-tint border-line-strong text-primary font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
-                >
-                  <Users className="w-4 h-4 text-secondary" />
-                  <span>Manajemen Staf</span>
-                </button>
-              )}
-              <button 
-                onClick={() => { setCurrentTab('settings'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'settings' ? 'bg-tint border-line-strong text-primary font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
-              >
-                <Settings className="w-4 h-4 text-secondary" />
-                <span>Pengaturan</span>
-              </button>
-            </div>
-
-            <div className="border-t border-line pt-4 flex flex-col gap-3.5">
-              <div className="flex items-center gap-3 bg-tint-soft p-3 rounded-2xl border border-line">
-                <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center text-white"><User className="w-4 h-4" /></div>
-                <div>
-                  <span className="text-xs font-bold text-primary block leading-tight">{currentUser.nama_lengkap}</span>
-                  <span className="text-[9px] font-bold text-gray-400 block uppercase mt-0.5">{userRole}</span>
-                </div>
-              </div>
-              <button 
-                onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }}
-                className="w-full py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold rounded-2xl text-xs flex justify-center items-center gap-2"
-              >
-                <LogOut className="w-4 h-4" />
-                Keluar Sistem
               </button>
             </div>
           </div>

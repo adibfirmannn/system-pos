@@ -34,6 +34,8 @@ interface CartPanelProps {
   paymentMethod: 'Cash' | 'QRIS' | 'Bank Transfer';
   setPaymentMethod: (method: 'Cash' | 'QRIS' | 'Bank Transfer') => void;
   isOnline: boolean;
+  /** Di bottom sheet HP: panel setinggi isinya, yang digulir sheet-nya (bukan daftar item). */
+  inSheet?: boolean;
 }
 
 export default function CartPanel({
@@ -66,6 +68,7 @@ export default function CartPanel({
   paymentMethod,
   setPaymentMethod,
   isOnline,
+  inSheet = false,
 }: CartPanelProps) {
   
   // Get dynamic loyalty tier badge classes
@@ -82,7 +85,7 @@ export default function CartPanel({
   };
 
   return (
-    <aside className="w-full flex-shrink-0 flex flex-col h-full lg:h-[calc(100vh-140px)] bg-white border border-line rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.08)] overflow-hidden font-sans">
+    <aside className={`w-full flex-shrink-0 flex flex-col ${inSheet ? '' : 'h-full lg:h-[calc(100vh-140px)]'} bg-white border border-line rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.08)] overflow-hidden font-sans`}>
       
       {/* Customer Header Selector */}
       <div className="p-4 border-b border-line bg-white space-y-3">
@@ -101,7 +104,7 @@ export default function CartPanel({
                 <select
                   value={selectedCustomerId}
                   onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="text-[10px] font-bold bg-tint px-2 py-1 rounded-lg border border-line text-primary focus:outline-none focus:border-secondary cursor-pointer"
+                  className="h-12 text-xs font-bold bg-tint px-3 rounded-xl border border-line text-primary focus:outline-none focus:border-secondary cursor-pointer"
                 >
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -117,7 +120,7 @@ export default function CartPanel({
       </div>
 
       {/* Cart Items List */}
-      <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+      <div className={`${inSheet ? '' : 'flex-1 overflow-y-auto'} p-5 flex flex-col gap-4`}>
         {cart.length > 0 ? (
           cart.map((item) => {
             const lineKey = cartLineKey(item);
@@ -153,7 +156,7 @@ export default function CartPanel({
                 <button
                   onClick={() => removeFromCart(lineKey)}
                   aria-label={`Kurangi ${item.treatment.nama_layanan}`}
-                  className="text-red-400 mt-2 opacity-70 hover:opacity-100 transition-opacity p-1.5 hover:bg-rose-50 rounded-xl cursor-pointer"
+                  className="w-12 h-12 -mr-3 mt-1 flex items-center justify-center text-red-400 opacity-70 hover:opacity-100 transition-opacity hover:bg-rose-50 rounded-xl cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -169,7 +172,7 @@ export default function CartPanel({
             <div className="max-w-[200px]">
               <span className="font-bold text-primary block text-xs">Keranjang Kosong</span>
               <span className="text-[10px] text-gray-400 font-medium block mt-1 leading-relaxed">
-                Pilih layanan dari katalog di sebelah kiri untuk menambah ke keranjang.
+                Pilih layanan dari katalog untuk menambah ke keranjang.
               </span>
             </div>
           </div>
@@ -327,7 +330,7 @@ export default function CartPanel({
           onClick={handleCheckout}
           disabled={isCheckoutDisabled}
           id="checkout-btn"
-          className={`w-full py-3.5 rounded-full font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`w-full min-h-12 py-3.5 rounded-full font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
             isCheckoutDisabled
               ? 'bg-gray-100 text-gray-300 border border-gray-200 cursor-not-allowed opacity-50 shadow-none'
               : 'bg-secondary text-white hover:bg-primary shadow-[0_4px_20px_rgba(0,0,0,0.35)] hover:shadow-[0_6px_28px_rgba(0,0,0,0.45)] hover:-translate-y-0.5 active:translate-y-0'
