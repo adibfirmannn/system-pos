@@ -10,38 +10,44 @@ import {
   Scissors,
   Bookmark,
   Sparkles,
-  Wifi
+  Wifi,
+  Clock
 } from 'lucide-react';
 import { Treatment } from '../types';
 
 interface ServiceCatalogViewProps {
   treatments: Treatment[];
   onAddTreatment: (treatment: Treatment) => Promise<void> | void;
+  onUpdateTreatment: (treatment: Treatment) => Promise<void> | void;
   onDeleteTreatment: (id: string) => void;
   userRole?: string;
 }
 
-export default function ServiceCatalogView({ treatments, onAddTreatment, onDeleteTreatment, userRole }: ServiceCatalogViewProps) {
+const EMPTY_FORM = {
+  nama_layanan: '',
+  kategori: 'Hair Care',
+  harga_jual: '' as number | '',
+  duration: 60 as number | '',
+  description: ''
+};
+
+export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdateTreatment, onDeleteTreatment, userRole }: ServiceCatalogViewProps) {
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // null = mode tambah, berisi id = mode edit
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form states
   const [formData, setFormData] = useState<{
     nama_layanan: string;
     kategori: string;
     harga_jual: number | '';
-    duration: number;
+    duration: number | '';
     description: string;
-  }>({
-    nama_layanan: '',
-    kategori: 'Hair Care',
-    harga_jual: '',
-    duration: 60,
-    description: ''
-  });
+  }>(EMPTY_FORM);
 
   // Categories list
   const categories = ['Semua', 'Hair Care', 'Reflexology', 'Body Massage'];
@@ -60,6 +66,9 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
   // Check validation error
   const isPriceInvalid = formData.harga_jual === '' || Number(formData.harga_jual) <= 0;
   const showPriceError = formData.harga_jual !== '' && Number(formData.harga_jual) <= 0;
+  const isDurationInvalid = formData.duration === '' || Number(formData.duration) <= 0;
+  const showDurationError = formData.duration !== '' && Number(formData.duration) <= 0;
+  const isFormInvalid = isPriceInvalid || isDurationInvalid;
 
   // Search & Filter Memo
   const filteredTreatments = useMemo(() => {
@@ -74,14 +83,15 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
   // Form Submit handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isPriceInvalid) return;
+    if (isFormInvalid) return;
 
-    const newTreatment: Treatment = {
-      id: crypto.randomUUID(),
-      nama_layanan: formData.nama_layanan || 'Signature Treatment',
+    const treatment: Treatment = {
+      id: editingId ?? crypto.randomUUID(),
+      nama_layanan: formData.nama_layanan.trim() || 'Signature Treatment',
       kategori: formData.kategori,
-      harga_jual: Number(formData.harga_jual),
-      description: formData.description || 'Premium treatment service.',
+      harga_jual: Math.round(Number(formData.harga_jual)),
+      duration: Math.round(Number(formData.duration)),
+      description: formData.description.trim(),
       availableOffline: true,
       icon: formData.kategori === 'Hair Care' ? 'content_cut' : formData.kategori === 'Reflexology' ? 'spa' : 'face'
     };
@@ -89,16 +99,14 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
     try {
       setIsSaving(true);
       setSubmitError(null);
-      await onAddTreatment(newTreatment);
+      if (editingId) {
+        await onUpdateTreatment(treatment);
+      } else {
+        await onAddTreatment(treatment);
+      }
       setIsDrawerOpen(false);
-      
-      setFormData({
-        nama_layanan: '',
-        kategori: 'Hair Care',
-        harga_jual: '',
-        duration: 60,
-        description: ''
-      });
+      setEditingId(null);
+      setFormData(EMPTY_FORM);
     } catch (err: any) {
       console.error("Gagal menyimpan layanan ke Supabase:", err);
       setSubmitError(err.message || 'Gagal menyimpan layanan ke server cloud.');
@@ -110,12 +118,21 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
   const handleOpenDrawer = () => {
     setSubmitError(null);
     setIsSaving(false);
+    setEditingId(null);
+    setFormData(EMPTY_FORM);
+    setIsDrawerOpen(true);
+  };
+
+  const handleOpenEdit = (treatment: Treatment) => {
+    setSubmitError(null);
+    setIsSaving(false);
+    setEditingId(treatment.id);
     setFormData({
-      nama_layanan: '',
-      kategori: 'Hair Care',
-      harga_jual: '',
-      duration: 60,
-      description: ''
+      nama_layanan: treatment.nama_layanan,
+      kategori: treatment.kategori,
+      harga_jual: treatment.harga_jual,
+      duration: treatment.duration ?? 60,
+      description: treatment.description || ''
     });
     setIsDrawerOpen(true);
   };
@@ -193,13 +210,22 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                 </span>
 
                 {userRole !== 'Kapster' && (
-                  <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-1">
+                    <button 
+                      onClick={() => handleOpenEdit(treatment)}
+                      className="w-12 h-12 flex items-center justify-center text-ink-soft hover:text-white rounded-lg hover:bg-muted cursor-pointer transition-colors"
+                      title="Edit Layanan"
+                      aria-label={`Edit ${treatment.nama_layanan}`}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
                     <button 
                       onClick={() => onDeleteTreatment(treatment.id)}
-                      className="p-1.5 text-rose-500 hover:text-white rounded-lg hover:bg-rose-500 cursor-pointer transition-colors"
-                      title="Delete Treatment"
+                      className="w-12 h-12 flex items-center justify-center text-rose-500 hover:text-white rounded-lg hover:bg-rose-500 cursor-pointer transition-colors"
+                      title="Nonaktifkan Layanan"
+                      aria-label={`Nonaktifkan ${treatment.nama_layanan}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 )}
@@ -212,6 +238,10 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
             <div className="flex items-center justify-between border-t border-line/60 pt-4.5 mt-4">
               <span className="text-xs font-bold text-muted font-mono bg-tint px-2.5 py-1 rounded-md border border-line-strong/30">
                 Rp {treatment.harga_jual.toLocaleString('id-ID')}
+              </span>
+              <span className="flex items-center gap-1 text-[10px] font-bold text-ink-soft">
+                <Clock className="w-3.5 h-3.5" />
+                {treatment.duration ?? 60} menit
               </span>
               <div className="flex items-center gap-1.5 text-emerald-600 font-bold" title="Offline Available">
                 <Wifi className="w-3.5 h-3.5" />
@@ -242,7 +272,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
             <div className="flex justify-between items-center px-8 py-6 border-b border-line bg-tint/20">
               <h2 className="text-base font-bold text-ink-soft flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-muted" />
-                Tambah Layanan Baru
+                {editingId ? 'Edit Layanan' : 'Tambah Layanan Baru'}
               </h2>
               <button 
                 onClick={() => setIsDrawerOpen(false)}
@@ -330,15 +360,24 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
 
                 {/* Field: Duration */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-soft">Durasi Pengerjaan (Menit)</label>
+                  <label className={`block text-[10px] font-bold uppercase tracking-wider ${showDurationError ? 'text-red-500' : 'text-ink-soft'}`}>Durasi Pengerjaan (Menit) *</label>
                   <input 
                     type="number"
                     name="duration"
+                    required
+                    min={1}
                     value={formData.duration}
                     onChange={handleInputChange}
                     placeholder="60"
-                    className="w-full bg-tint-soft border border-line rounded-xl px-4 py-3 text-xs font-semibold text-ink-soft focus:outline-none focus:ring-2 focus:ring-muted/20 focus:border-muted shadow-premium-sm transition-all"
+                    className={`w-full rounded-xl px-4 py-3 text-xs font-semibold focus:outline-none transition-all ${
+                      showDurationError
+                        ? 'bg-red-50/50 border-2 border-red-500 text-red-900 focus:ring-2 focus:ring-red-200'
+                        : 'bg-tint-soft border border-line text-ink-soft focus:ring-2 focus:ring-muted/20 focus:border-muted shadow-premium-sm'
+                    }`}
                   />
+                  {showDurationError && (
+                    <p className="text-xs text-red-600 font-bold">Durasi harus lebih dari 0 menit.</p>
+                  )}
                 </div>
 
                 {/* Field: Description */}
@@ -366,14 +405,14 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onDelet
                 </button>
                 <button 
                   type="submit"
-                  disabled={isPriceInvalid || isSaving}
+                  disabled={isFormInvalid || isSaving}
                   className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-white transition-all cursor-pointer ${
-                    isPriceInvalid || isSaving
+                    isFormInvalid || isSaving
                       ? 'bg-zinc-200 text-zinc-400 border border-line cursor-not-allowed opacity-50 shadow-none' 
                       : 'bg-muted hover:bg-ink-soft shadow-premium-sm hover:shadow-premium-md'
                   }`}
                 >
-                  {isSaving ? 'Menyimpan...' : 'Simpan Layanan'}
+                  {isSaving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Layanan'}
                 </button>
               </div>
             </form>

@@ -197,6 +197,30 @@ export function buildQueueEntryUpdate(p) {
   return updates;
 }
 
+// Payload tabel services — dipakai bersama syncEngine dan sw.js supaya kolom tidak ada yang tertinggal
+export function buildServiceRow(p) {
+  return {
+    id: p.id,
+    nama_layanan: p.nama_layanan,
+    kategori: p.kategori,
+    harga_jual: p.harga_jual,
+    duration_minutes: Number(p.duration_minutes) > 0 ? Math.round(Number(p.duration_minutes)) : 60,
+    description: p.description || null,
+    available_offline: Boolean(p.available_offline ?? true),
+    is_active: Boolean(p.is_active ?? true)
+  };
+}
+
+const SERVICE_UPDATABLE = ['nama_layanan', 'kategori', 'harga_jual', 'duration_minutes', 'description', 'is_active'];
+
+export function buildServiceUpdate(p) {
+  const updates = {};
+  for (const key of SERVICE_UPDATABLE) {
+    if (p[key] !== undefined) updates[key] = p[key];
+  }
+  return updates;
+}
+
 // Batch Coalescing Algorithm to optimize mutations and prevent N+1 conflicts
 export function batchCoalesceMutations(rawMutations) {
   const coalescedMap = new Map();
@@ -595,15 +619,22 @@ async function doFlushMutationQueue() {
       } else if (mut.type === 'CREATE_SERVICE') {
         const query = supabase
           .from('services')
-          .upsert({
-            id: mut.payload.id,
-            nama_layanan: mut.payload.nama_layanan,
-            kategori: mut.payload.kategori,
-            harga_jual: mut.payload.harga_jual,
-            description: mut.payload.description || null,
-            available_offline: Boolean(mut.payload.available_offline ?? true),
-            is_active: Boolean(mut.payload.is_active ?? true)
-          })
+          .upsert(buildServiceRow(mut.payload))
+          .select();
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { data, error, status } = await query;
+
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : data,
+          text: async () => JSON.stringify(error || data)
+        };
+      } else if (mut.type === 'UPDATE_SERVICE') {
+        const query = supabase
+          .from('services')
+          .update(buildServiceUpdate(mut.payload))
+          .eq('id', mut.payload.id)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;

@@ -833,6 +833,7 @@ export default function App() {
       nama_layanan: treatment.nama_layanan,
       kategori: treatment.kategori,
       harga_jual: treatment.harga_jual,
+      duration_minutes: treatment.duration && treatment.duration > 0 ? Math.round(treatment.duration) : 60,
       description: treatment.description || null,
       available_offline: Boolean(treatment.availableOffline ?? true),
       is_active: Boolean(treatment.is_active ?? true)
@@ -914,6 +915,9 @@ export default function App() {
 
     // Offline fallback / direct local update
     try {
+      // Antre ke server supaya layanan tidak muncul lagi setelah sync
+      await safeAddToQueue({ type: 'UPDATE_SERVICE', payload: { id, is_active: false } });
+
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
       await tx.objectStore('LOCAL_SERVICE_CACHE').delete(id);
@@ -925,6 +929,54 @@ export default function App() {
     } catch (err) {
       console.error("Failed to delete local service:", err);
     }
+  };
+
+  const handleUpdateTreatment = async (treatment: Treatment) => {
+    const updates = {
+      nama_layanan: treatment.nama_layanan,
+      kategori: treatment.kategori,
+      harga_jual: treatment.harga_jual,
+      duration_minutes: treatment.duration && treatment.duration > 0 ? Math.round(treatment.duration) : 60,
+      description: treatment.description || null
+    };
+
+    const applyLocal = async (row: Record<string, unknown>) => {
+      const db = await openSecureDB();
+      const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+      await tx.objectStore('LOCAL_SERVICE_CACHE').put(row);
+      await tx.done;
+      setServices(prev => prev.map(s => (s.id === treatment.id ? row : s)));
+    };
+
+    const existing = services.find(s => s.id === treatment.id) || {};
+
+    if (isOnline) {
+      const { supabase } = await import('./lib/supabaseClient');
+      const { data, error } = await supabase
+        .from('services')
+        .update(updates)
+        .eq('id', treatment.id)
+        .select();
+
+      if (error) {
+        console.error("Supabase Update Failed:", error.message);
+        throw new Error(error.message);
+      }
+      if (!data || data.length === 0) {
+        throw new Error('Layanan tidak ditemukan atau Anda tidak punya izin mengubahnya.');
+      }
+
+      await applyLocal(data[0]);
+      setNotifications(prev => [`Layanan "${treatment.nama_layanan}" diperbarui.`, ...prev]);
+      setNotificationsCount(n => n + 1);
+      return;
+    }
+
+    await safeAddToQueue({ type: 'UPDATE_SERVICE', payload: { id: treatment.id, ...updates } });
+    await loadQueueCounts();
+    await applyLocal({ ...existing, id: treatment.id, ...updates, isPending: true });
+    setNotifications(prev => [`Perubahan layanan "${treatment.nama_layanan}" disimpan lokal (antrean offline).`, ...prev]);
+    setNotificationsCount(n => n + 1);
   };
 
   const handleAddCustomer = async (customer: Customer) => {
@@ -1605,6 +1657,7 @@ export default function App() {
               <ServiceCatalogView 
                 treatments={treatments} 
                 onAddTreatment={handleAddTreatment} 
+                onUpdateTreatment={handleUpdateTreatment}
                 onDeleteTreatment={handleDeleteTreatment} 
                 userRole={userRole}
               />

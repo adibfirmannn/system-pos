@@ -1,6 +1,6 @@
 # 04 — Papan antrean walk-in dan status kursi
 
-- Commit: belum di-commit saat dokumen ini ditulis
+- Commit: branch `feat/antrean-walkin` (`feat: papan antrean walk-in dan status kursi`)
 - Tanggal: 2026-12-23
 - Gap acuan: G-02 (Critical)
 

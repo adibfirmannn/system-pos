@@ -21,7 +21,6 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | Dokumen | Isi |
 |---|---|
 | [docs/cara-menjalankan.md](docs/cara-menjalankan.md) | Cara menjalankan dari nol: env, database, Edge Function, perintah uji |
-| [docs/alur-uji/](docs/alur-uji/README.md) | Alur uji manual singkat untuk Owner dan Kasir, beserta data uji |
 | [docs/changes/](docs/changes/) | Satu file per commit: apa yang diperbaiki dan ditambahkan |
 | [docs/belum-selesai.md](docs/belum-selesai.md) | Fitur dan masalah teknis yang belum selesai |
 | [docs/acuan/](docs/acuan/) | Alur bisnis, daftar fungsi, gap analysis (G-01..G-13), rekomendasi |
@@ -35,7 +34,8 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | 01 | `48b69ba` | Rebrand ke Black Barber, perbaikan setup Supabase | [01-rebrand-dan-setup-supabase.md](docs/changes/01-rebrand-dan-setup-supabase.md) |
 | 02 | `5d718c1` | Perbaikan kas laci, total belanja, nota, login; pasang logo | [02-fix-kas-total-nota-login-logo.md](docs/changes/02-fix-kas-total-nota-login-logo.md) |
 | 03 | `eca6263` | Pilih kapster per layanan dan laporan komisi (G-03) | [03-kapster-dan-komisi.md](docs/changes/03-kapster-dan-komisi.md) |
-| 04 | belum di-commit | Papan antrean walk-in dan status kursi (G-02) | [04-antrean-walkin-status-kursi.md](docs/changes/04-antrean-walkin-status-kursi.md) |
+| 04 | `feat/antrean-walkin` | Papan antrean walk-in dan status kursi (G-02) | [04-antrean-walkin-status-kursi.md](docs/changes/04-antrean-walkin-status-kursi.md) |
+| 05 | `fix/layanan-durasi-edit` | Durasi layanan tersimpan benar dan tombol edit layanan | [05-edit-layanan-dan-durasi.md](docs/changes/05-edit-layanan-dan-durasi.md) |
 
 ## Perintah
 
