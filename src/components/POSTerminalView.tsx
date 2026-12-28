@@ -11,6 +11,7 @@ import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
+import { buildCashShiftClose, buildCashShiftRow } from '../utils/syncEngine';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 type OfflineVerificationMode = 'sender' | 'photo';
@@ -245,7 +246,7 @@ export default function POSTerminalView({
     if (isOnline) {
       try {
         const { supabase } = await import('../lib/supabaseClient');
-        const { error } = await supabase.from('cash_shifts').insert(payload);
+        const { error } = await supabase.from('cash_shifts').insert(buildCashShiftRow(payload));
         if (error) throw error;
       } catch (err: any) {
         console.error('Failed to open shift on server, queuing offline:', err);
@@ -281,12 +282,7 @@ export default function POSTerminalView({
         const { supabase } = await import('../lib/supabaseClient');
         const { error } = await supabase
           .from('cash_shifts')
-          .update({
-            end_time: payload.end_time,
-            actual_cash: payload.actual_cash,
-            expected_cash: payload.expected_cash,
-            status: 'Closed'
-          })
+          .update(buildCashShiftClose(payload))
           .eq('id', payload.id);
 
         if (error) throw error;

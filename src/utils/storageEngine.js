@@ -1,4 +1,5 @@
 import { openDB } from 'idb';
+import { queueRecordKey } from './queueKey';
 
 const SECURE_DB_NAME = 'fsrms_secure_db';
 const SECURE_DB_VERSION = 12;
@@ -726,7 +727,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
 
     // 3. Write to OFFLINE_MUTATION_QUEUE with unencrypted metadata for fast selector queries
     const db = await getStorageAdapter();
-    const queueRecordId = mutationData.payload?.id || mutationData.id || crypto.randomUUID();
+    const queueRecordId = queueRecordKey(mutationData);
     const metadata = mutationData.type === 'CREATE_TRANSACTION' ? {
       total_amount: Number(mutationData.payload?.total_amount) || 0,
       customer_id: mutationData.payload?.customer_id || null,
