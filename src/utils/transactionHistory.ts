@@ -185,6 +185,37 @@ export function filterByMethodStatus(entries: HistoryEntry[], method: PaymentFil
   return entries.filter((e) => (method === 'all' || e.paymentMethod === method) && (status === 'all' || e.status === status));
 }
 
+export interface HistorySummary {
+  /** Semua nota (termasuk dibatalkan). */
+  count: number;
+  /** Omzet = nota selesai + belum terkirim (tanpa yang dibatalkan). */
+  amount: number;
+  /** Omzet dibagi jumlah nota yang tidak dibatalkan (0 kalau belum ada). */
+  average: number;
+  byStatus: Record<HistoryStatus, { count: number; amount: number }>;
+}
+
+/** Ringkasan jumlah nota dan nominal per status untuk kartu di atas tabel riwayat. */
+export function summarizeHistory(entries: HistoryEntry[]): HistorySummary {
+  const byStatus: HistorySummary['byStatus'] = {
+    Done: { count: 0, amount: 0 },
+    Voided: { count: 0, amount: 0 },
+    Pending: { count: 0, amount: 0 },
+  };
+  for (const e of entries) {
+    byStatus[e.status].count += 1;
+    byStatus[e.status].amount += Math.round(e.total);
+  }
+  const amount = byStatus.Done.amount + byStatus.Pending.amount;
+  const paidCount = byStatus.Done.count + byStatus.Pending.count;
+  return {
+    count: entries.length,
+    amount,
+    average: paidCount ? Math.round(amount / paidCount) : 0,
+    byStatus,
+  };
+}
+
 export function historySubtotal(entry: HistoryEntry): number {
   return entry.items.reduce((sum, it) => sum + it.price * it.quantity, 0);
 }

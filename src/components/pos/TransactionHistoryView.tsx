@@ -18,9 +18,8 @@ import {
   normalizeRange,
   rangeDays,
   receiptNumber,
+  summarizeHistory,
 } from '../../utils/transactionHistory';
-
-type FilterMode = 'shift' | 'range';
 
 function hasListFilterValue(search: string, method: PaymentFilter, status: StatusFilter): boolean {
   return Boolean(search.trim()) || method !== 'all' || status !== 'all';
@@ -40,12 +39,17 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'Pending', label: 'Belum terkirim' },
 ];
 
+const SUMMARY_CARDS: { status: StatusFilter; label: string; tone: string; active: string }[] = [
+  { status: 'all', label: 'Total transaksi', tone: 'text-primary', active: 'border-line' },
+  { status: 'Voided', label: 'Dibatalkan', tone: 'text-rose-700', active: 'border-rose-500 ring-1 ring-rose-500' },
+  { status: 'Pending', label: 'Belum terkirim', tone: 'text-amber-700', active: 'border-amber-500 ring-1 ring-amber-500' },
+];
+
 const SELECT_CLASS = 'flex-1 lg:flex-none h-12 pl-4 pr-8 bg-white border border-line rounded-full text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary cursor-pointer';
 
 interface TransactionHistoryViewProps {
   isOpen: boolean;
   onClose: () => void;
-  shiftId: string | null | undefined;
   operatorName: string;
   isOnline: boolean;
   treatments: Treatment[];
@@ -94,7 +98,6 @@ function StatusBadge({ status }: { status: HistoryStatus }) {
 export default function TransactionHistoryView({
   isOpen,
   onClose,
-  shiftId,
   operatorName,
   isOnline,
   treatments,
@@ -104,12 +107,11 @@ export default function TransactionHistoryView({
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const today = jakartaDateKey(new Date());
-  const [mode, setMode] = useState<FilterMode>('shift');
   const [range, setRange] = useState({ from: today, to: today });
 
-  const filter: HistoryFilter = mode === 'shift' ? { kind: 'shift', shiftId } : { kind: 'range', from: range.from, to: range.to };
+  const filter: HistoryFilter = { kind: 'range', from: range.from, to: range.to };
   const { entries, isLoading, isError, noCache, reachedLimit, refetch } = useTransactionHistory(filter, isOnline, isOpen, treatments);
-  const multiDay = mode === 'range' && range.from !== range.to;
+  const multiDay = range.from !== range.to;
   // Pilihan cepat yang aktif: rentang berakhir hari ini dan panjangnya sama.
   const activePreset = range.to === today ? rangeDays(range.from, range.to) : null;
 
@@ -122,16 +124,17 @@ export default function TransactionHistoryView({
     d.setUTCDate(d.getUTCDate() - (days - 1));
     updateRange({ from: d.toISOString().slice(0, 10), to: today });
   };
-  const switchMode = (next: FilterMode) => {
-    setMode(next);
-    setSelectedId(null);
-  };
 
   const [methodFilter, setMethodFilter] = useState<PaymentFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const visible = useMemo(
     () => filterByMethodStatus(filterHistory(entries, search), methodFilter, statusFilter),
     [entries, search, methodFilter, statusFilter],
+  );
+  // Kartu ringkasan ikut pencarian + metode, tapi tidak ikut filter status (kartu dipakai untuk memilih status).
+  const summary = useMemo(
+    () => summarizeHistory(filterByMethodStatus(filterHistory(entries, search), methodFilter, 'all')),
+    [entries, search, methodFilter],
   );
   const countLabel = `${hasListFilterValue(search, methodFilter, statusFilter) ? `${visible.length} dari ` : ''}${entries.length} nota`;
   const hasListFilter = hasListFilterValue(search, methodFilter, statusFilter);
@@ -144,7 +147,6 @@ export default function TransactionHistoryView({
     setSearch('');
     setMethodFilter('all');
     setStatusFilter('all');
-    setMode('shift');
     setRange({ from: today, to: today });
     onClose();
   };
@@ -171,13 +173,11 @@ export default function TransactionHistoryView({
             <h3 className="text-sm font-bold text-primary truncate">
               {selected
                 ? `Nota #${receiptNumber(selected.id)}`
-                : mode === 'shift' ? `Riwayat Shift · ${operatorName}` : 'Riwayat Transaksi'}
+                : 'Riwayat Transaksi'}
             </h3>
             {!selected && (
               <p className="text-[11px] text-zinc-500" data-testid="history-count">
-                {mode === 'shift'
-                  ? `${countLabel} di shift ini`
-                  : `${countLabel} · ${range.from === range.to ? formatDateKey(range.from) : `${formatDateKey(range.from)} – ${formatDateKey(range.to)}`}`}
+                {`${countLabel} · ${range.from === range.to ? formatDateKey(range.from) : `${formatDateKey(range.from)} – ${formatDateKey(range.to)}`}`}
               </p>
             )}
           </div>
@@ -195,62 +195,76 @@ export default function TransactionHistoryView({
              contain inline-size: lebar tabel tidak ikut melebarkan halaman; kalau sempit, tabel digeser horizontal */
           <div className="flex-1 overflow-auto [contain:inline-size]" data-testid="history-scroll">
             <div className="p-4 border-b border-line space-y-3">
-              {/* Filter: shift aktif atau rentang tanggal */}
+              {/* Filter rentang tanggal (default hari ini) */}
               <div className="flex flex-wrap items-center gap-2" data-testid="history-filter">
-                <div className="flex rounded-full border border-line p-1 bg-tint-soft">
-                  {([['shift', 'Shift ini'], ['range', 'Rentang tanggal']] as const).map(([value, label]) => (
+                <div className="flex flex-wrap gap-2">
+                  {([['Hari ini', 1], ['7 hari', 7], ['30 hari', 30]] as const).map(([label, days]) => (
                     <button
-                      key={value}
-                      onClick={() => switchMode(value)}
-                      aria-pressed={mode === value}
-                      data-testid={`history-mode-${value}`}
-                      className={`min-h-12 px-4 rounded-full text-xs font-bold cursor-pointer ${mode === value ? 'bg-secondary text-white' : 'text-ink-soft hover:bg-tint'}`}
+                      key={label}
+                      onClick={() => presetDays(days)}
+                      aria-pressed={activePreset === days}
+                      data-testid={`history-preset-${days}`}
+                      className={`min-h-12 px-4 rounded-full border text-xs font-bold cursor-pointer ${activePreset === days ? 'bg-primary border-primary text-white' : 'border-line text-ink-soft hover:bg-tint'}`}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-                {mode === 'range' && (
-                  <div className="flex flex-wrap gap-2">
-                    {([['Hari ini', 1], ['7 hari', 7], ['30 hari', 30]] as const).map(([label, days]) => (
-                      <button
-                        key={label}
-                        onClick={() => presetDays(days)}
-                        aria-pressed={activePreset === days}
-                        data-testid={`history-preset-${days}`}
-                        className={`min-h-12 px-4 rounded-full border text-xs font-bold cursor-pointer ${activePreset === days ? 'bg-primary border-primary text-white' : 'border-line text-ink-soft hover:bg-tint'}`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {mode === 'range' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="date"
-                      value={range.from}
-                      max={today}
-                      onChange={(e) => updateRange({ from: e.target.value, to: range.to })}
-                      aria-label="Tanggal mulai"
-                      data-testid="history-date-from"
-                      className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
-                    />
-                    <span className="text-xs font-bold text-zinc-500">s.d.</span>
-                    <input
-                      type="date"
-                      value={range.to}
-                      max={today}
-                      onChange={(e) => updateRange({ from: range.from, to: e.target.value })}
-                      aria-label="Tanggal akhir"
-                      data-testid="history-date-to"
-                      className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
-                    />
-                    <span className="text-[11px] text-zinc-500 flex items-center gap-1">
-                      <CalendarDays className="w-3.5 h-3.5" /> Maks. {MAX_RANGE_DAYS} hari
-                    </span>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="date"
+                    value={range.from}
+                    max={today}
+                    onChange={(e) => updateRange({ from: e.target.value, to: range.to })}
+                    aria-label="Tanggal mulai"
+                    data-testid="history-date-from"
+                    className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
+                  />
+                  <span className="text-xs font-bold text-zinc-500">s.d.</span>
+                  <input
+                    type="date"
+                    value={range.to}
+                    max={today}
+                    onChange={(e) => updateRange({ from: range.from, to: e.target.value })}
+                    aria-label="Tanggal akhir"
+                    data-testid="history-date-to"
+                    className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
+                  />
+                  <span className="text-[11px] text-zinc-500 flex items-center gap-1">
+                    <CalendarDays className="w-3.5 h-3.5" /> Maks. {MAX_RANGE_DAYS} hari
+                  </span>
+                </div>
+              </div>
+              {/* Ringkasan: ketuk kartu untuk menyaring status (kartu rata-rata hanya info) */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" data-testid="history-summary">
+                {SUMMARY_CARDS.map((c, idx) => {
+                  const data = c.status === 'all' ? summary : summary.byStatus[c.status];
+                  // Default (semua status) tidak diberi sorotan supaya semua kartu tampak sama.
+                  const isActive = statusFilter === c.status;
+                  const card = (
+                    <button
+                      key={c.status}
+                      onClick={() => { setStatusFilter(c.status); setSelectedId(null); }}
+                      aria-pressed={isActive}
+                      data-testid={`history-summary-${c.status}`}
+                      className={`min-h-12 text-left rounded-2xl border bg-white px-4 py-3 cursor-pointer hover:bg-tint-soft ${isActive ? c.active : 'border-line'}`}
+                    >
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500">{c.label}</span>
+                      <span className={`block text-xl font-bold ${c.tone}`} data-testid="history-summary-count">{data.count}</span>
+                      <span className={`block text-xs font-semibold ${c.status === 'Voided' ? 'line-through text-zinc-400' : 'text-zinc-600'}`}>
+                        {rupiah(data.amount)}
+                      </span>
+                    </button>
+                  );
+                  if (idx !== 0) return card;
+                  return [
+                    card,
+                    <div key="average" className="rounded-2xl border border-line bg-white px-4 py-3" data-testid="history-summary-average">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Rata-rata per nota</span>
+                      <span className="block text-xl font-bold text-primary">{rupiah(summary.average)}</span>
+                    </div>,
+                  ];
+                })}
               </div>
               <div className="flex flex-wrap gap-2">
               <div className="relative w-full lg:w-auto lg:flex-1">
@@ -301,11 +315,9 @@ export default function TransactionHistoryView({
                     ? 'Gagal memuat riwayat dari server.'
                     : hasListFilter
                       ? 'Tidak ada nota yang cocok dengan pencarian/filter.'
-                      : mode === 'shift'
-                        ? 'Belum ada transaksi di shift ini.'
-                        : noCache
-                          ? 'Rentang ini belum pernah dimuat. Sambungkan internet untuk melihatnya.'
-                          : 'Tidak ada transaksi di rentang tanggal ini.'}
+                      : noCache
+                        ? 'Rentang ini belum pernah dimuat. Sambungkan internet untuk melihatnya.'
+                        : 'Tidak ada transaksi di rentang tanggal ini.'}
                 </p>
               ) : (
                 <table className="w-full text-sm border-collapse" data-testid="history-table">
@@ -360,7 +372,7 @@ export default function TransactionHistoryView({
 
             <div className="text-sm space-y-1">
               <div className="flex justify-between"><span className="text-zinc-500">Pelanggan</span><span className="font-bold text-primary">{selected.customerName}</span></div>
-              <div className="flex justify-between"><span className="text-zinc-500">Kasir</span><span className="font-bold text-primary">{selected.operatorName || (mode === 'shift' || selected.status === 'Pending' ? operatorName : '-')}</span></div>
+              <div className="flex justify-between"><span className="text-zinc-500">Kasir</span><span className="font-bold text-primary">{selected.operatorName || (selected.status === 'Pending' ? operatorName : '-')}</span></div>
               <div className="flex justify-between"><span className="text-zinc-500">Metode</span><span className="font-bold text-primary">{PAYMENT_METHOD_LABEL[selected.paymentMethod] || selected.paymentMethod}</span></div>
             </div>
 

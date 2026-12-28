@@ -50,4 +50,11 @@ describe('cartLines', () => {
     const cart = addCartLine(addCartLine([], haircut, null), shave, 'b1');
     expect(countLinesWithoutBarber(cart)).toBe(1);
   });
+
+  it('produk ritel tanpa kapster dan tidak memblokir checkout', () => {
+    const pomade = { id: 'prd-pomade', nama_layanan: 'Pomade', harga_jual: 85000, jenis: 'Produk' } as Treatment;
+    const cart = addCartLine(addCartLine([], pomade, 'b1'), haircut, 'b1');
+    expect(cart[0].barberId).toBeNull();
+    expect(countLinesWithoutBarber(cart)).toBe(0);
+  });
 });

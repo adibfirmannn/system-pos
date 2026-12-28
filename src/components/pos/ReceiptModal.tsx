@@ -94,7 +94,7 @@ export default function ReceiptModal({
         <div className="flex flex-col items-center text-center no-print">
           <FileText className="text-secondary w-10 h-10 mb-3" />
           <h3 className="text-base font-bold text-ink-soft">Cetak Ulang Nota</h3>
-          <p className="text-[10px] text-zinc-500 font-semibold mt-1">Salinan nota dari riwayat shift.</p>
+          <p className="text-[10px] text-zinc-500 font-semibold mt-1">Salinan nota dari riwayat transaksi.</p>
         </div>
         ) : (
         <div className="flex flex-col items-center text-center no-print">

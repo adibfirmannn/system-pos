@@ -16,6 +16,7 @@ import {
   isInRange,
   MAX_RANGE_DAYS,
   filterByMethodStatus,
+  summarizeHistory,
 } from './transactionHistory';
 import { Treatment } from '../types';
 
@@ -131,5 +132,31 @@ describe('filter metode dan status riwayat', () => {
     expect(filterByMethodStatus(list, 'all', 'Voided').map((e) => e.id)).toEqual(['b']);
     expect(filterByMethodStatus(list, 'Cash', 'Pending').map((e) => e.id)).toEqual(['c']);
     expect(filterByMethodStatus(list, 'Bank Transfer', 'all')).toHaveLength(0);
+  });
+});
+
+describe('ringkasan riwayat', () => {
+  const base = { createdAt: '2026-12-28T03:00:00Z', discountAmount: 0, customerName: 'A', items: [], paymentMethod: 'Cash' as const };
+  it('menghitung jumlah dan nominal per status, omzet tanpa nota dibatalkan', () => {
+    const s = summarizeHistory([
+      { ...base, id: 'a', status: 'Done', total: 50000 },
+      { ...base, id: 'b', status: 'Done', total: 30000 },
+      { ...base, id: 'c', status: 'Voided', total: 70000 },
+      { ...base, id: 'd', status: 'Pending', total: 20000 },
+    ]);
+    expect(s.count).toBe(4);
+    expect(s.amount).toBe(100000);
+    expect(s.average).toBe(33333);
+    expect(s.byStatus.Done).toEqual({ count: 2, amount: 80000 });
+    expect(s.byStatus.Voided).toEqual({ count: 1, amount: 70000 });
+    expect(s.byStatus.Pending).toEqual({ count: 1, amount: 20000 });
+  });
+
+  it('daftar kosong = semua nol', () => {
+    const s = summarizeHistory([]);
+    expect(s.count).toBe(0);
+    expect(s.amount).toBe(0);
+    expect(s.average).toBe(0);
+    expect(s.byStatus.Pending.count).toBe(0);
   });
 });

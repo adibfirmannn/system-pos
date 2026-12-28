@@ -4,7 +4,7 @@
 
 - Cetak struk lewat Bluetooth (saat ini hanya pratinjau cetak browser).
 - Tampilan tablet: tombol minimal 48px dan menu samping ringkas sudah ada (doc 07). Sisa: isi modal/form belum dicek 48px, dan belum diuji di tablet Android sungguhan.
-- Stok produk dan produk ritel.
+- Produk ritel, stok, dan riwayat keluar-masuk stok sudah ada (doc 08). Sisa: tip kapster (bagian lain G-04), dan stok yang tampil di tablet baru diperbarui setelah sinkron saat offline.
 - Kategori layanan di katalog masih kategori salon dari AuraDesk.
 - G-08 sisa: refund (pengembalian dana) untuk nota hari sebelumnya. Void hanya untuk nota hari ini dan wajib online.
 - Struk lewat WhatsApp.

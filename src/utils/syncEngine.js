@@ -207,11 +207,45 @@ export function buildServiceRow(p) {
     duration_minutes: Number(p.duration_minutes) > 0 ? Math.round(Number(p.duration_minutes)) : 60,
     description: p.description || null,
     available_offline: Boolean(p.available_offline ?? true),
+    is_active: Boolean(p.is_active ?? true),
+    jenis: p.jenis === 'Produk' ? 'Produk' : 'Jasa',
+    stok_minimum: Math.max(0, Math.round(Number(p.stok_minimum) || 0))
+    // stok tidak dikirim: hanya berubah lewat stock_movements
+  };
+}
+
+const SERVICE_UPDATABLE = ['nama_layanan', 'kategori', 'harga_jual', 'duration_minutes', 'description', 'is_active', 'jenis', 'stok_minimum'];
+
+/** Baris stock_movements untuk tambah stok / koreksi manual (Owner). */
+export function buildStockMovementRow(p) {
+  return {
+    id: p.id,
+    service_id: p.service_id,
+    change: Math.round(Number(p.change)),
+    reason: p.reason === 'Adjustment' ? 'Adjustment' : 'Restock',
+    note: p.note || null
+  };
+}
+
+/** Baris service_categories (dipakai syncEngine, sw.js, dan jalur online). */
+export function buildCategoryRow(p) {
+  return {
+    id: p.id,
+    nama: String(p.nama || '').trim(),
+    urutan: Math.round(Number(p.urutan) || 0),
     is_active: Boolean(p.is_active ?? true)
   };
 }
 
-const SERVICE_UPDATABLE = ['nama_layanan', 'kategori', 'harga_jual', 'duration_minutes', 'description', 'is_active'];
+const CATEGORY_UPDATABLE = ['nama', 'urutan', 'is_active'];
+
+export function buildCategoryUpdate(p) {
+  const updates = {};
+  for (const key of CATEGORY_UPDATABLE) {
+    if (p[key] !== undefined) updates[key] = key === 'nama' ? String(p[key]).trim() : p[key];
+  }
+  return updates;
+}
 
 export function buildServiceUpdate(p) {
   const updates = {};
@@ -255,8 +289,8 @@ export function batchCoalesceMutations(rawMutations) {
   // Rule: Shifts and Customers/Services always first, Transactions before Close Shift!
   return finalMutations.sort((a, b) => {
     // 1. Shifts, Customers/Services, and Barbers always first
-    const isParentA = a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'CREATE_BARBER' || a.type === 'CREATE_QUEUE_ENTRY';
-    const isParentB = b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'CREATE_BARBER' || b.type === 'CREATE_QUEUE_ENTRY';
+    const isParentA = a.type === 'CREATE_CATEGORY' || a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'CREATE_BARBER' || a.type === 'CREATE_QUEUE_ENTRY';
+    const isParentB = b.type === 'CREATE_CATEGORY' || b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'CREATE_BARBER' || b.type === 'CREATE_QUEUE_ENTRY';
 
     if (isParentA && !isParentB) return -1;
     if (isParentB && !isParentA) return 1;
@@ -644,6 +678,48 @@ async function doFlushMutationQueue() {
           status: status,
           json: async () => error ? error : data,
           text: async () => JSON.stringify(error || data)
+        };
+      } else if (mut.type === 'CREATE_CATEGORY') {
+        // Idempoten: id dari client, replay kedua diabaikan
+        const query = supabase
+          .from('service_categories')
+          .upsert(buildCategoryRow(mut.payload), { onConflict: 'id', ignoreDuplicates: true });
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { error, status } = await query;
+
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : { message: 'Category synced' },
+          text: async () => JSON.stringify(error || { message: 'Category synced' })
+        };
+      } else if (mut.type === 'UPDATE_CATEGORY') {
+        const query = supabase
+          .from('service_categories')
+          .update(buildCategoryUpdate(mut.payload))
+          .eq('id', mut.payload.id);
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { error, status } = await query;
+
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : { message: 'Category updated' },
+          text: async () => JSON.stringify(error || { message: 'Category updated' })
+        };
+      } else if (mut.type === 'CREATE_STOCK_MOVEMENT') {
+        // Idempoten: id dari client, replay kedua diabaikan (stok tidak dobel)
+        const query = supabase
+          .from('stock_movements')
+          .upsert(buildStockMovementRow(mut.payload), { onConflict: 'id', ignoreDuplicates: true });
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { error, status } = await query;
+
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : { message: 'Stock movement synced' },
+          text: async () => JSON.stringify(error || { message: 'Stock movement synced' })
         };
       } else if (mut.type === 'CREATE_APPOINTMENT') {
         const payload = {

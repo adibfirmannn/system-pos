@@ -623,7 +623,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     mutationData.correlationId = correlationId;
 
     const CRITICAL_MUTATION_TYPES = ['CREATE_TRANSACTION', 'CREATE_CASH_SHIFT'];
-    const NON_CRITICAL_BUSINESS_MUTATION_TYPES = ['UPDATE_TRANSACTION', 'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT', 'UPDATE_APPOINTMENT'];
+    const NON_CRITICAL_BUSINESS_MUTATION_TYPES = ['UPDATE_TRANSACTION', 'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT', 'UPDATE_APPOINTMENT', 'CREATE_STOCK_MOVEMENT', 'CREATE_CATEGORY', 'UPDATE_CATEGORY'];
     const DROPPABLE_TELEMETRY_OR_METRIC_MUTATION_TYPES = ['ADD_CUSTOMER_VISIT', 'UPDATE_CUSTOMER'];
 
     const isCritical = CRITICAL_MUTATION_TYPES.includes(mutationData.type);
@@ -678,7 +678,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     // 0b. UUID Validation Gate — entity creation mutations MUST have a valid UUID payload.id.
     const CREATE_MUTATION_TYPES = [
       'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT',
-      'CREATE_TRANSACTION', 'CREATE_TRANSACTION_ITEM', 'CREATE_CASH_SHIFT'
+      'CREATE_TRANSACTION', 'CREATE_TRANSACTION_ITEM', 'CREATE_CASH_SHIFT', 'CREATE_STOCK_MOVEMENT', 'CREATE_CATEGORY'
     ];
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (CREATE_MUTATION_TYPES.includes(mutationData.type) && mutationData.payload?.id) {
