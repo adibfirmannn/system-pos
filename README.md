@@ -38,6 +38,7 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | 05 | `fix/layanan-durasi-edit` | Durasi layanan tersimpan benar dan tombol edit layanan | [05-edit-layanan-dan-durasi.md](docs/changes/05-edit-layanan-dan-durasi.md) |
 | 06 | `feat/antrean-booking` | Booking tampil di papan antrean, check-in, perbaikan zona waktu janji temu, riwayat transaksi di Terminal POS, dan void wajib PIN Owner | [06-booking-riwayat-dan-void-pin.md](docs/changes/06-booking-riwayat-dan-void-pin.md) |
 | 07 | `fix/tampilan-responsif` | Tampilan responsif: tombol sentuh minimal 48px (dijaga tes Playwright), menu samping bisa dibuka/tutup (rel ikon di tablet, laci di HP, navigasi bawah dihapus), tabel tidak melebar, Terminal POS dan Pengaturan rapi di HP | [07-tampilan-tablet.md](docs/changes/07-tampilan-tablet.md) |
+| 08 | `feat/produk-kategori` | Produk ritel dan stok barang (G-04): bagian Layanan/Produk di katalog, stok berkurang otomatis saat nota selesai dan kembali saat void, tambah stok/koreksi oleh Owner, peringatan stok menipis; dialog konfirmasi hapus layanan; kelola kategori layanan oleh Owner; menu Riwayat (tab Transaksi dengan kartu ringkasan, tab Stok) | [08-produk-kategori-dan-riwayat.md](docs/changes/08-produk-kategori-dan-riwayat.md) |
 
 ## Perintah
 

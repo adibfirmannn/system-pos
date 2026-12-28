@@ -11,8 +11,6 @@ import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
-import TransactionHistoryView from './pos/TransactionHistoryView';
-import { HistoryEntry, historySubtotal, historyToCart } from '../utils/transactionHistory';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 type OfflineVerificationMode = 'sender' | 'photo';
@@ -48,6 +46,8 @@ interface POSTerminalViewProps {
   isMobile?: boolean;
   // Ringkasan shift dari App (modal awal + tunai shift ini, online & offline)
   shiftSummary?: { id?: string; expectedCash: number };
+  /** Buka halaman Riwayat (tab Transaksi). */
+  onOpenHistory: () => void;
   // Kapster aktif untuk dipilih per item layanan
   barbers?: Barber[];
 }
@@ -75,6 +75,7 @@ export default function POSTerminalView({
   isMobile = false,
   shiftSummary,
   barbers = [],
+  onOpenHistory,
 }: POSTerminalViewProps) {
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
@@ -148,8 +149,6 @@ export default function POSTerminalView({
   const checkoutLockRef = useRef(false);
 
   // Riwayat nota shift aktif + cetak ulang
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [reprintEntry, setReprintEntry] = useState<HistoryEntry | null>(null);
 
   // --- Shift / Cash Harian ---
   const [activeShift, setActiveShift] = useState<CashShift | null>(null);
@@ -893,19 +892,6 @@ export default function POSTerminalView({
         className="hidden"
       />
 
-      {/* Riwayat nota tampil langsung di halaman, menggantikan katalog + keranjang */}
-      {isHistoryOpen ? (
-        <TransactionHistoryView
-          isOpen
-          onClose={() => setIsHistoryOpen(false)}
-          shiftId={activeShift?.id}
-          operatorName={activeShift?.operator_name || 'Front Desk'}
-          isOnline={isOnline}
-          treatments={treatments}
-          barbers={barbers}
-          onReprint={setReprintEntry}
-        />
-      ) : (<>
       {/* LEFT COLUMN: Product / Service Catalog */}
       <div className="flex-1 overflow-y-auto">
         <ProductCatalog
@@ -915,7 +901,7 @@ export default function POSTerminalView({
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
           onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
-          onOpenHistory={() => setIsHistoryOpen(true)}
+          onOpenHistory={onOpenHistory}
         />
       </div>
 
@@ -1014,10 +1000,9 @@ export default function POSTerminalView({
           </div>
         )
       )}
-      </>)}
 
       {/* Floating Action Button (FAB) Keranjang di Mobile */}
-      {!isHistoryOpen && isMobile && cart.length > 0 && !isMobileCartOpen && (
+      {isMobile && cart.length > 0 && !isMobileCartOpen && (
         <button 
           onClick={() => setIsMobileCartOpen(true)}
           className="fixed bottom-5 right-5 z-40 min-h-12 bg-gradient-to-r from-secondary to-primary text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
@@ -1054,29 +1039,6 @@ export default function POSTerminalView({
         transactionAt={lastTransactionAt}
       />
 
-      {reprintEntry && (
-        <ReceiptModal
-          barbers={barbers}
-          isOpen
-          onClose={() => setReprintEntry(null)}
-          activeShift={activeShift}
-          capturedCustomerName={reprintEntry.customerName}
-          activeCustomer={activeCustomer}
-          CHECKOUT_V2_ENABLED
-          paymentMethod={reprintEntry.paymentMethod}
-          isOnline={isOnline}
-          offlineVerificationMode="sender"
-          senderName=""
-          cart={historyToCart(reprintEntry, treatments)}
-          subtotal={historySubtotal(reprintEntry)}
-          discountAmount={reprintEntry.discountAmount}
-          activeDiscount={null}
-          grandTotal={reprintEntry.total}
-          transactionId={reprintEntry.id}
-          transactionAt={reprintEntry.createdAt}
-          reprintStatus={reprintEntry.status}
-        />
-      )}
 
       {/* Customer Post-Checkout Capture link (V2) */}
       <CustomerSelector

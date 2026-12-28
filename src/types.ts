@@ -71,6 +71,29 @@ export interface Treatment {
   is_active?: boolean;
   icon?: string;
   isPending?: boolean;
+  /** 'Jasa' = layanan dikerjakan kapster; 'Produk' = barang ritel dengan stok (G-04). */
+  jenis?: 'Jasa' | 'Produk';
+  /** Stok saat ini (hanya produk). Diperbarui server dari stock_movements; boleh minus. */
+  stok?: number;
+  /** Batas peringatan stok menipis (hanya produk). */
+  stok_minimum?: number;
+}
+
+/** Catatan perubahan stok manual (tabel stock_movements). Sale/Void dibuat trigger server. */
+export interface StockMovementInput {
+  id: string;
+  service_id: string;
+  change: number;
+  reason: 'Restock' | 'Adjustment';
+  note?: string | null;
+}
+
+/** Kategori layanan jasa (tabel service_categories). Hapus = is_active false. */
+export interface ServiceCategory {
+  id: string;
+  nama: string;
+  urutan: number;
+  is_active: boolean;
 }
 
 // -------------------------------------------------------------------------

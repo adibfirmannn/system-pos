@@ -13,7 +13,7 @@ import {
   decryptData,
   sendTelemetry
 } from './utils/storageEngine';
-import { batchCoalesceMutations, buildQueueEntryRow, buildQueueEntryUpdate, buildServiceRow, buildServiceUpdate } from './utils/syncEngine';
+import { batchCoalesceMutations, buildQueueEntryRow, buildQueueEntryUpdate, buildServiceRow, buildServiceUpdate, buildStockMovementRow, buildCategoryRow, buildCategoryUpdate } from './utils/syncEngine';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
 // Menangkap semua unhandled promise rejection di dalam service worker context
@@ -311,6 +311,50 @@ async function backgroundSyncFlush() {
           const errBody = await response.text().catch(() => response.statusText);
           console.error(`Service Worker Sync: CREATE_SERVICE failed on Supabase REST API with status ${response.status}. Error details:`, errBody);
           throw new Error(`Service upsert failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'CREATE_CATEGORY') {
+        // Sama dengan syncEngine.js: id dari client, duplikat diabaikan
+        response = await fetch(`${supabaseUrl}/rest/v1/service_categories?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=ignore-duplicates,return=minimal'
+          },
+          body: JSON.stringify(buildCategoryRow(mut.payload))
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Category insert failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'UPDATE_CATEGORY') {
+        response = await fetch(`${supabaseUrl}/rest/v1/service_categories?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(buildCategoryUpdate(mut.payload))
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Category update failed [${response.status}]: ${errBody}`);
+        }
+      } else if (mut.type === 'CREATE_STOCK_MOVEMENT') {
+        // Sama dengan syncEngine.js: id dari client, duplikat diabaikan
+        response = await fetch(`${supabaseUrl}/rest/v1/stock_movements?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=ignore-duplicates,return=minimal'
+          },
+          body: JSON.stringify(buildStockMovementRow(mut.payload))
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          throw new Error(`Stock movement insert failed [${response.status}]: ${errBody}`);
         }
       } else if (mut.type === 'UPDATE_SERVICE') {
         response = await fetch(`${supabaseUrl}/rest/v1/services?id=eq.${encodeURIComponent(mut.payload.id)}`, {

@@ -131,6 +131,9 @@ export default function CartPanel({
                 <p className="text-[10px] text-gray-400 mt-1 font-semibold">
                   {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
                 </p>
+                {item.treatment.jenis === 'Produk' ? (
+                  <p className="mt-1.5 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Produk ritel</p>
+                ) : (
                 <label className="mt-2 flex items-center gap-2">
                   <UserRound className={`w-4 h-4 flex-shrink-0 ${item.barberId ? 'text-secondary' : 'text-[#C85C5C]'}`} />
                   <span className="sr-only">Kapster untuk {item.treatment.nama_layanan}</span>
@@ -148,6 +151,7 @@ export default function CartPanel({
                     ))}
                   </select>
                 </label>
+                )}
               </div>
               <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
                 <span className="text-xs font-bold text-primary font-mono whitespace-nowrap">

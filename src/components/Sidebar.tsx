@@ -10,7 +10,8 @@ import {
   LogOut,
   LayoutDashboard,
   ChevronRight,
-  Armchair
+  Armchair,
+  History
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -44,6 +45,7 @@ export default function Sidebar({
     ...(userRole !== 'Kapster' ? [{ id: 'queue', label: 'Antrean Walk-in', icon: Armchair }] : []),
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
+    ...(userRole !== 'Kapster' ? [{ id: 'history', label: 'Riwayat', icon: History }] : []),
     { id: 'appointments', label: 'Matriks Janji Temu', icon: Calendar },
     ...(userRole === 'Owner/Manager' ? [{ id: 'users', label: 'Manajemen Pengguna', icon: Users }] : []),
     { id: 'settings', label: 'Pengaturan & Sinkronisasi', icon: Settings },

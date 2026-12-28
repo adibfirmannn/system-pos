@@ -8,6 +8,8 @@ export function cartLineKey(item: Pick<CartItem, 'treatment' | 'barberId'>): str
 
 /** Tambah 1 layanan dengan kapster default. Gabung ke baris yang sama kalau sudah ada. */
 export function addCartLine(cart: CartItem[], treatment: Treatment, barberId: string | null): CartItem[] {
+  // Produk ritel tidak punya kapster
+  if (treatment.jenis === 'Produk') barberId = null;
   const key = cartLineKey({ treatment, barberId });
   if (cart.some((item) => cartLineKey(item) === key)) {
     return cart.map((item) => (cartLineKey(item) === key ? { ...item, quantity: item.quantity + 1 } : item));
@@ -42,6 +44,12 @@ export function setCartLineBarber(cart: CartItem[], lineKey: string, barberId: s
   return cart.map((item) => (cartLineKey(item) === lineKey ? updated : item));
 }
 
+/** Produk ritel tidak dikerjakan kapster. */
+export function isProduct(item: Pick<CartItem, 'treatment'>): boolean {
+  return item.treatment.jenis === 'Produk';
+}
+
+/** Hanya baris jasa yang wajib punya kapster; produk ritel tidak. */
 export function countLinesWithoutBarber(cart: CartItem[]): number {
-  return cart.filter((item) => !item.barberId).length;
+  return cart.filter((item) => !isProduct(item) && !item.barberId).length;
 }

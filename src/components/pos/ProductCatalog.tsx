@@ -119,7 +119,21 @@ export default function ProductCatalog({
                     </div>
                     
                     <h3 className="text-xs font-bold text-gray-800 line-clamp-1">{treatment.nama_layanan}</h3>
-                    <p className="text-[10px] text-gray-400 line-clamp-2 mt-1 leading-normal font-medium">{treatment.description}</p>
+                    {treatment.jenis === 'Produk' ? (
+                      // Stok tetap boleh dijual walau habis (data bisa tertinggal saat offline); cukup diberi tanda
+                      <p
+                        className={`text-[10px] mt-1 font-bold ${
+                          (treatment.stok ?? 0) <= 0
+                            ? 'text-rose-600'
+                            : (treatment.stok ?? 0) <= (treatment.stok_minimum ?? 0) ? 'text-amber-700' : 'text-gray-400'
+                        }`}
+                        data-testid="pos-product-stock"
+                      >
+                        {(treatment.stok ?? 0) <= 0 ? `Stok habis (${treatment.stok ?? 0})` : `Stok ${treatment.stok}`}
+                      </p>
+                    ) : (
+                      <p className="text-[10px] text-gray-400 line-clamp-2 mt-1 leading-normal font-medium">{treatment.description}</p>
+                    )}
                   </div>
 
                   <div className={`flex items-center justify-between mt-auto pt-2 ${treatment.availableOffline ? '' : 'opacity-40'}`}>

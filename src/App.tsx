@@ -32,6 +32,7 @@ import { DashboardSkeleton, CustomerDBSkeleton } from './components/Skeletons';
 const DashboardView = lazy(() => import('./components/DashboardView'));
 const CustomerDBView = lazy(() => import('./components/CustomerDBView'));
 const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'));
+const HistoryView = lazy(() => import('./components/HistoryView'));
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
@@ -62,7 +63,7 @@ import {
   HybridRevenueResult
 } from './utils/dashboardSelectors';
 
-import { Treatment, Customer, Appointment, Discount, SystemUser, Barber, WalkinQueueEntry } from './types';
+import { Treatment, Customer, Appointment, Discount, SystemUser, Barber, WalkinQueueEntry, StockMovementInput } from './types';
 import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
@@ -78,6 +79,9 @@ const mapServiceToTreatment = (service: any): Treatment => ({
   description: service?.description || '',
   availableOffline: Boolean(service?.available_offline ?? true),
   is_active: Boolean(service?.is_active ?? true),
+  jenis: service?.jenis === 'Produk' ? 'Produk' : 'Jasa',
+  stok: Number(service?.stok) || 0,
+  stok_minimum: Number(service?.stok_minimum) || 0,
   icon: service?.kategori?.toLowerCase().includes('hair') ? 'content_cut' :
         service?.kategori?.toLowerCase().includes('reflexology') ? 'spa' : 'face'
 });
@@ -115,6 +119,12 @@ export default function App() {
   const { isInstallable, installed, showIOSPrompt, installApp } = usePWAInstall();
   const queryClient = useQueryClient();
   const [currentTab, setCurrentTab] = useState('pos');
+  // Halaman Riwayat: tab awal + produk terpilih saat dibuka dari kartu produk (null = semua produk)
+  const [historyNav, setHistoryNav] = useState<{ tab: 'transaksi' | 'stok'; productId: string | null; key: number }>({ tab: 'transaksi', productId: null, key: 0 });
+  const openHistory = (tab: 'transaksi' | 'stok', productId: string | null = null) => {
+    setHistoryNav(prev => ({ tab, productId, key: prev.key + 1 }));
+    setCurrentTab('history');
+  };
   const [discounts, setDiscounts] = useState<Discount[]>([]);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   // Tablet sempit (768–1023px): sidebar yang dibuka menimpa konten, bukan mendorongnya.
@@ -837,7 +847,9 @@ export default function App() {
       duration_minutes: treatment.duration && treatment.duration > 0 ? Math.round(treatment.duration) : 60,
       description: treatment.description || null,
       available_offline: Boolean(treatment.availableOffline ?? true),
-      is_active: Boolean(treatment.is_active ?? true)
+      is_active: Boolean(treatment.is_active ?? true),
+      jenis: treatment.jenis === 'Produk' ? 'Produk' : 'Jasa',
+      stok_minimum: Math.max(0, Math.round(treatment.stok_minimum ?? 0))
     };
 
     if (isOnline) {
@@ -938,7 +950,9 @@ export default function App() {
       kategori: treatment.kategori,
       harga_jual: treatment.harga_jual,
       duration_minutes: treatment.duration && treatment.duration > 0 ? Math.round(treatment.duration) : 60,
-      description: treatment.description || null
+      description: treatment.description || null,
+      jenis: treatment.jenis === 'Produk' ? 'Produk' : 'Jasa',
+      stok_minimum: Math.max(0, Math.round(treatment.stok_minimum ?? 0))
     };
 
     const applyLocal = async (row: Record<string, unknown>) => {
@@ -978,6 +992,70 @@ export default function App() {
     await applyLocal({ ...existing, id: treatment.id, ...updates, isPending: true });
     setNotifications(prev => [`Perubahan layanan "${treatment.nama_layanan}" disimpan lokal (antrean offline).`, ...prev]);
     setNotificationsCount(n => n + 1);
+  };
+
+  // Tambah stok / koreksi stok produk (Owner). Online: insert ke stock_movements, trigger
+  // server memperbarui services.stok. Offline / gagal: antre CREATE_STOCK_MOVEMENT.
+  const handleStockMovement = async (movement: StockMovementInput) => {
+    const row = {
+      id: movement.id,
+      service_id: movement.service_id,
+      change: Math.round(movement.change),
+      reason: movement.reason,
+      note: movement.note || null
+    };
+
+    const applyLocalStock = async () => {
+      const current = services.find(s => s.id === row.service_id);
+      if (!current) return;
+      const updated = { ...current, stok: (Number(current.stok) || 0) + row.change };
+      const db = await openSecureDB();
+      const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+      await tx.objectStore('LOCAL_SERVICE_CACHE').put(updated);
+      await tx.done;
+      setServices(prev => prev.map(s => (s.id === row.service_id ? updated : s)));
+    };
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        const { error } = await supabase.from('stock_movements').insert([row]);
+        if (!error) {
+          await fetchServices();
+          return;
+        }
+        // Ditolak server (mis. bukan Owner) jangan diantre: pasti gagal lagi
+        if (error.code === '42501') throw new Error('Hanya Owner yang boleh mengubah stok.');
+        console.error('Gagal simpan stok ke Supabase, masuk antrean offline:', error.message);
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('Hanya Owner')) throw err;
+        console.error('Gagal simpan stok, masuk antrean offline:', err);
+      }
+    }
+
+    await safeAddToQueue({ type: 'CREATE_STOCK_MOVEMENT', payload: row });
+    await loadQueueCounts();
+    await applyLocalStock();
+    setNotifications(prev => ['Perubahan stok disimpan lokal (antrean offline).', ...prev]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  // Kategori diganti nama: server sudah mengganti services.kategori lewat trigger.
+  // Online -> ambil ulang; offline -> ganti di cache lokal supaya katalog langsung cocok.
+  const handleCategoryRenamed = async (oldName: string, newName: string) => {
+    if (isOnline) {
+      await fetchServices();
+      return;
+    }
+    const changed = services
+      .filter(s => s.kategori === oldName && s.jenis !== 'Produk')
+      .map(s => ({ ...s, kategori: newName }));
+    if (changed.length === 0) return;
+    const db = await openSecureDB();
+    const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+    for (const row of changed) await tx.objectStore('LOCAL_SERVICE_CACHE').put(row);
+    await tx.done;
+    setServices(prev => prev.map(s => changed.find(c => c.id === s.id) ?? s));
   };
 
   const handleAddCustomer = async (customer: Customer) => {
@@ -1204,6 +1282,8 @@ export default function App() {
       if (updatedCustomersList) {
         setCustomers(updatedCustomersList);
       }
+      // Stok produk dikurangi trigger server; ambil angka terbaru
+      fetchServices();
       setNotifications(prev => [`Transaksi senilai Rp ${grandTotal.toLocaleString('id-ID')} disinkronkan ke Supabase.`, ...prev]);
       setNotificationsCount(n => n + 1);
     } else {
@@ -1367,6 +1447,8 @@ export default function App() {
   };
 
   const handleTabChange = (tab: string) => {
+    // Dari sidebar: Riwayat mulai dari tab Transaksi
+    if (tab === 'history') setHistoryNav(prev => ({ tab: 'transaksi', productId: null, key: prev.key + 1 }));
     setCurrentTab(tab);
     // Di tablet sempit sidebar menimpa konten; tutup lagi setelah pindah menu.
     if (isNarrow) setIsSidebarExpanded(false);
@@ -1382,6 +1464,7 @@ export default function App() {
       case 'pos': return 'POS Terminal';
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
+      case 'history': return 'Riwayat';
       case 'appointments': return 'Board Jadwal - Appointments';
       case 'queue': return 'Antrean Walk-in';
       case 'users': return 'User Management';
@@ -1657,6 +1740,7 @@ export default function App() {
                 offlineQueue={offlineQueue}
                 shiftSummary={shiftSummary}
                 barbers={barbers.filter(b => b.is_active)}
+                onOpenHistory={() => openHistory('transaksi')}
               />
             ) : (
               <div className="bg-white border border-line-strong rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
@@ -1697,7 +1781,32 @@ export default function App() {
                 onAddTreatment={handleAddTreatment} 
                 onUpdateTreatment={handleUpdateTreatment}
                 onDeleteTreatment={handleDeleteTreatment} 
+                onStockMovement={handleStockMovement}
+                onCategoryRenamed={handleCategoryRenamed}
+                onQueueChanged={loadQueueCounts}
+                isOnline={isOnline}
+                onOpenStockHistory={(productId: string) => openHistory('stok', productId)}
                 userRole={userRole}
+              />
+            </Suspense>
+          )}
+
+          {currentTab === 'history' && userRole !== 'Kapster' && (
+            <Suspense fallback={
+              <div className="bg-white border border-line-strong rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
+                <div className="w-8 h-8 border-4 border-muted border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-on-surface-variant font-semibold">Memuat Riwayat...</p>
+              </div>
+            }>
+              <HistoryView
+                key={historyNav.key}
+                initialTab={historyNav.tab}
+                initialProductId={historyNav.productId}
+                treatments={treatments}
+                barbers={barbers}
+                isOnline={isOnline}
+                activeShift={activeShift}
+                onBackToPos={() => setCurrentTab('pos')}
               />
             </Suspense>
           )}

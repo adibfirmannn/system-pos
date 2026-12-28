@@ -113,11 +113,63 @@ Table services {
   available_offline bool [not null, default: `true`]
   is_active bool [not null, default: `true`]
   created_at timestamptz [not null, default: `now()`]
+  jenis "varchar(10)" [not null, default: 'Jasa', note: "'Jasa' (dikerjakan kapster) atau 'Produk' (barang ritel)"]
+  stok int4 [not null, default: 0, note: 'Hanya produk. Diperbarui trigger dari stock_movements; boleh minus']
+  stok_minimum int4 [not null, default: 0, note: 'Batas peringatan stok menipis']
 
   Note: '''
   Check constraints:
   - chk_positive_service_price: CHECK ((harga_jual > (0)::numeric))
   - chk_positive_duration: CHECK ((duration_minutes > 0))
+  - chk_services_jenis: CHECK (jenis IN ('Jasa', 'Produk'))
+  - chk_services_stok_minimum: CHECK (stok_minimum >= 0)
+  '''
+}
+
+Table service_categories {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'Id dari client (replay offline idempoten)']
+  nama "varchar(100)" [not null, note: 'Disalin ke services.kategori (teks, bukan FK)']
+  urutan int4 [not null, default: 0]
+  is_active bool [not null, default: true, note: 'Hapus = false']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    `lower(nama)` [unique, name: 'service_categories_nama_aktif_key', note: 'WHERE is_active']
+  }
+
+  Note: '''
+  Kategori layanan jasa. Produk ritel tetap memakai kategori "Produk Ritel" (tidak di tabel ini).
+  Check: length(btrim(nama)) > 0
+  Trigger: trg_service_category_guard (BEFORE UPDATE) -> fn_service_category_guard():
+    ganti nama -> services.kategori ikut diganti (jenis Jasa);
+    is_active jadi false -> ditolak (P0001) kalau masih dipakai layanan jasa aktif
+  RLS: baca Owner & Kasir; insert/update hanya Owner
+  '''
+}
+
+Table stock_movements {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'Id dari client (replay offline idempoten)']
+  service_id uuid [not null, ref: > services.id]
+  change int4 [not null, note: 'Positif = stok masuk, negatif = keluar']
+  reason "varchar(20)" [not null, note: 'Sale | Void | Restock | Adjustment']
+  transaction_id uuid [ref: > transactions.id, note: 'Diisi untuk Sale/Void']
+  note text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (transaction_id, service_id, reason) [unique, name: 'uq_stock_movements_tx_service_reason', note: 'WHERE transaction_id IS NOT NULL']
+    (service_id, created_at) [name: 'idx_stock_movements_service_id']
+  }
+
+  Note: '''
+  Check constraints:
+  - chk_stock_movements_change: CHECK (change <> 0)
+  - chk_stock_movements_reason: CHECK (reason IN ('Sale','Void','Restock','Adjustment'))
+  Trigger: trg_apply_stock_movement (AFTER INSERT) -> fn_apply_stock_movement(): services.stok += change
+  Trigger di transactions: trg_sync_transaction_stock -> fn_sync_transaction_stock():
+    status jadi Done -> Sale (-qty produk), Done -> Voided -> Void (+qty)
+  RLS: baca Owner & Kasir; insert manual hanya Owner dengan reason Restock/Adjustment
   '''
 }
 
