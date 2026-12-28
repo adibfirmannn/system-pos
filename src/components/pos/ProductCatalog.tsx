@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Plus, ShoppingBag, Lock } from 'lucide-react';
+import { Search, Plus, ShoppingBag, Lock, History } from 'lucide-react';
 import { Treatment, CartItem } from '../../types';
 
 interface ProductCatalogProps {
@@ -9,6 +9,7 @@ interface ProductCatalogProps {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   onOpenCloseShift: () => void;
+  onOpenHistory: () => void;
 }
 
 export default function ProductCatalog({
@@ -17,7 +18,8 @@ export default function ProductCatalog({
   addToCart,
   searchTerm,
   setSearchTerm,
-  onOpenCloseShift
+  onOpenCloseShift,
+  onOpenHistory
 }: ProductCatalogProps) {
   // Group by category for cleaner browsing
   const categories = Array.from(new Set(filteredTreatments.map(t => t.kategori)));
@@ -49,6 +51,15 @@ export default function ProductCatalog({
             <p className="text-[10px] text-gray-400 font-medium mt-0.5">Pilih layanan dari katalog offline Black Barber.</p>
           </div>
 
+          <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenHistory}
+            data-testid="pos-history-button"
+            className="bg-white text-primary border border-line hover:bg-tint font-bold px-4 min-h-12 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+          >
+            <History className="w-3.5 h-3.5" />
+            Riwayat
+          </button>
           <button
             onClick={onOpenCloseShift}
             className="bg-tint text-primary border border-line hover:bg-secondary hover:text-white hover:border-secondary font-bold px-4 py-2 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
@@ -56,6 +67,7 @@ export default function ProductCatalog({
             <Lock className="w-3.5 h-3.5" />
             Tutup Shift
           </button>
+          </div>
         </div>
 
         {/* Treatments Grid */}

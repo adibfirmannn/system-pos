@@ -11,6 +11,8 @@ import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
+import TransactionHistoryView from './pos/TransactionHistoryView';
+import { HistoryEntry, historySubtotal, historyToCart } from '../utils/transactionHistory';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 type OfflineVerificationMode = 'sender' | 'photo';
@@ -144,9 +146,10 @@ export default function POSTerminalView({
   // Kunci checkout supaya ketuk ganda tidak membuat 2 transaksi
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const checkoutLockRef = useRef(false);
-  const [voidReason, setVoidReason] = useState('');
-  const [isVoiding, setIsVoiding] = useState(false);
-  const [showVoidInput, setShowVoidInput] = useState(false);
+
+  // Riwayat nota shift aktif + cetak ulang
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [reprintEntry, setReprintEntry] = useState<HistoryEntry | null>(null);
 
   // --- Shift / Cash Harian ---
   const [activeShift, setActiveShift] = useState<CashShift | null>(null);
@@ -740,35 +743,12 @@ export default function POSTerminalView({
     setActiveAppointmentId(undefined);
     setActiveQueueEntryId(undefined);
     setLastTransactionId(null);
-    setVoidReason('');
-    setShowVoidInput(false);
   };
 
-  const handleVoidTransaction = async () => {
-    if (!lastTransactionId || !voidReason.trim()) return;
-    setIsVoiding(true);
-    try {
-      if (isOnline) {
-        const { supabase } = await import('../lib/supabaseClient');
-        const { error } = await supabase.from('transactions').update({
-          status: 'Voided',
-          voided_by: currentUser?.id || 'd0000000-0000-0000-0000-000000000001',
-          voided_at: new Date().toISOString(),
-          void_reason: voidReason
-        }).eq('id', lastTransactionId);
-
-        if (error) throw error;
-        alert('Transaksi berhasil di-void.');
-      } else {
-        alert('Anda sedang offline. Void hanya dapat dilakukan secara online.');
-      }
-    } catch (err) {
-      console.error('Failed to void transaction:', err);
-      alert('Gagal melakukan void transaksi.');
-    } finally {
-      setIsVoiding(false);
-      handleCloseReceipt();
-    }
+  const handleVoided = () => {
+    // Tanpa alert: nota ditutup, dan statusnya terlihat "Dibatalkan" di Riwayat.
+    window.dispatchEvent(new CustomEvent('global-sync-complete'));
+    handleCloseReceipt();
   };
 
   // Loading state
@@ -913,6 +893,19 @@ export default function POSTerminalView({
         className="hidden"
       />
 
+      {/* Riwayat nota tampil langsung di halaman, menggantikan katalog + keranjang */}
+      {isHistoryOpen ? (
+        <TransactionHistoryView
+          isOpen
+          onClose={() => setIsHistoryOpen(false)}
+          shiftId={activeShift?.id}
+          operatorName={activeShift?.operator_name || 'Front Desk'}
+          isOnline={isOnline}
+          treatments={treatments}
+          barbers={barbers}
+          onReprint={setReprintEntry}
+        />
+      ) : (<>
       {/* LEFT COLUMN: Product / Service Catalog */}
       <div className="flex-1 overflow-y-auto">
         <ProductCatalog
@@ -922,6 +915,7 @@ export default function POSTerminalView({
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
           onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
+          onOpenHistory={() => setIsHistoryOpen(true)}
         />
       </div>
 
@@ -1017,9 +1011,10 @@ export default function POSTerminalView({
           </div>
         )
       )}
+      </>)}
 
       {/* Floating Action Button (FAB) Keranjang di Mobile */}
-      {isMobile && cart.length > 0 && !isMobileCartOpen && (
+      {!isHistoryOpen && isMobile && cart.length > 0 && !isMobileCartOpen && (
         <button 
           onClick={() => setIsMobileCartOpen(true)}
           className="fixed bottom-20 right-5 z-40 bg-gradient-to-r from-secondary to-primary text-white font-extrabold py-3.5 px-6 rounded-full flex items-center gap-2 shadow-2xl hover:scale-105 active:scale-95 transition-all text-xs uppercase tracking-wider cursor-pointer"
@@ -1051,15 +1046,34 @@ export default function POSTerminalView({
         discountAmount={discountAmount}
         activeDiscount={activeDiscount}
         grandTotal={grandTotal}
-        showVoidInput={showVoidInput}
-        setShowVoidInput={setShowVoidInput}
-        voidReason={voidReason}
-        setVoidReason={setVoidReason}
-        handleVoidTransaction={handleVoidTransaction}
-        isVoiding={isVoiding}
+        onVoided={handleVoided}
         transactionId={lastTransactionId}
         transactionAt={lastTransactionAt}
       />
+
+      {reprintEntry && (
+        <ReceiptModal
+          barbers={barbers}
+          isOpen
+          onClose={() => setReprintEntry(null)}
+          activeShift={activeShift}
+          capturedCustomerName={reprintEntry.customerName}
+          activeCustomer={activeCustomer}
+          CHECKOUT_V2_ENABLED
+          paymentMethod={reprintEntry.paymentMethod}
+          isOnline={isOnline}
+          offlineVerificationMode="sender"
+          senderName=""
+          cart={historyToCart(reprintEntry, treatments)}
+          subtotal={historySubtotal(reprintEntry)}
+          discountAmount={reprintEntry.discountAmount}
+          activeDiscount={null}
+          grandTotal={reprintEntry.total}
+          transactionId={reprintEntry.id}
+          transactionAt={reprintEntry.createdAt}
+          reprintStatus={reprintEntry.status}
+        />
+      )}
 
       {/* Customer Post-Checkout Capture link (V2) */}
       <CustomerSelector

@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Armchair, Coffee, Loader2, Plus, Scissors, UserRound, X, WifiOff, CreditCard, BellRing } from 'lucide-react';
-import type { Barber, Treatment, WalkinQueueEntry } from '../types';
+import { Armchair, Coffee, Loader2, Plus, Scissors, UserRound, X, WifiOff, CreditCard, BellRing, CalendarClock, UserCheck, AlertTriangle } from 'lucide-react';
+import type { Appointment, Barber, Treatment, WalkinQueueEntry } from '../types';
 import type { NewQueueEntryInput } from '../hooks/useWalkinQueue';
-import { chairStates, formatQueueNo, waitingRows, waitMinutes, pickNextForBarber } from '../utils/walkinQueue';
+import {
+  chairStates,
+  formatQueueNo,
+  waitingRows,
+  waitMinutes,
+  pickNextForBarber,
+  minutesUntilBooking,
+  bookingBlocksWalkin,
+  BOOKING_SOON_MIN,
+  BOOKING_CHECKIN_WINDOW_MIN,
+  DEFAULT_WALKIN_DURATION_MIN,
+} from '../utils/walkinQueue';
 
 interface WalkinQueueViewProps {
   rows: WalkinQueueEntry[];
@@ -15,6 +26,23 @@ interface WalkinQueueViewProps {
   onCancelEntry: (entry: WalkinQueueEntry) => Promise<WalkinQueueEntry>;
   onSettleEntry: (entry: WalkinQueueEntry) => void;
   onToggleBreak: (barber: Barber) => Promise<void>;
+  appointments: Appointment[];
+  onCheckInBooking: (booking: Appointment) => Promise<void>;
+  onSettleBooking: (booking: Appointment) => void;
+}
+
+/** Konfirmasi panggil walk-in yang bentrok dengan booking, ditampilkan di dalam kartu kursi. */
+interface CallConfirm {
+  barberId: string;
+  queueNo: number;
+  bookingTime: string;
+  durationMin: number;
+}
+
+function bookingTimingLabel(minutes: number): string {
+  if (minutes < 0) return `telat ${-minutes} menit`;
+  if (minutes === 0) return 'sekarang';
+  return `${minutes} menit lagi`;
 }
 
 const ANY_BARBER = '';
@@ -36,6 +64,9 @@ export default function WalkinQueueView({
   onCancelEntry,
   onSettleEntry,
   onToggleBreak,
+  appointments,
+  onCheckInBooking,
+  onSettleBooking,
 }: WalkinQueueViewProps) {
   const [name, setName] = useState('');
   const [serviceId, setServiceId] = useState('');
@@ -43,6 +74,7 @@ export default function WalkinQueueView({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const [callConfirm, setCallConfirm] = useState<CallConfirm | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -50,7 +82,7 @@ export default function WalkinQueueView({
   }, []);
 
   const waiting = useMemo(() => waitingRows(rows), [rows]);
-  const chairs = useMemo(() => chairStates(barbers, rows), [barbers, rows]);
+  const chairs = useMemo(() => chairStates(barbers, rows, appointments, now), [barbers, rows, appointments, now]);
   const doneToday = rows.filter((r) => r.status === 'Done').length;
 
   const serviceName = (id: string | null) =>
@@ -86,8 +118,19 @@ export default function WalkinQueueView({
     });
   };
 
-  const handleCallNext = (barber: Barber) =>
-    run(async () => {
+  const serviceDuration = (id: string | null) =>
+    (id ? treatments.find((t) => t.id === id)?.duration : undefined) ?? DEFAULT_WALKIN_DURATION_MIN;
+
+  const handleCallNext = (barber: Barber, nextBooking: Appointment | null, force = false) => {
+    const next = pickNextForBarber(rows, barber.id);
+    if (!next) return;
+    const durationMin = serviceDuration(next.service_id);
+    if (!force && bookingBlocksWalkin(nextBooking, durationMin, now) && nextBooking) {
+      setCallConfirm({ barberId: barber.id, queueNo: next.queue_no, bookingTime: nextBooking.startTime, durationMin });
+      return;
+    }
+    setCallConfirm(null);
+    return run(async () => {
       const called = await onCallNext(barber.id);
       setMessage(
         called
@@ -95,6 +138,7 @@ export default function WalkinQueueView({
           : `Tidak ada antrean untuk ${barber.nama}.`,
       );
     });
+  };
 
   return (
     <div className="space-y-4" data-testid="walkin-queue-view">
@@ -213,9 +257,14 @@ export default function WalkinQueueView({
             </p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
-              {chairs.map(({ barber, status, serving }) => {
+              {chairs.map(({ barber, status, serving, booking, nextBooking }) => {
                 const style = STATUS_STYLE[status];
                 const hasNext = pickNextForBarber(rows, barber.id) !== null;
+                const busyChair = Boolean(serving || booking);
+                const untilBooking = nextBooking ? minutesUntilBooking(nextBooking, now) : null;
+                const bookingSoon = untilBooking !== null && untilBooking <= BOOKING_SOON_MIN;
+                const canCheckIn = !busyChair && untilBooking !== null && untilBooking <= BOOKING_CHECKIN_WINDOW_MIN;
+                const confirm = callConfirm?.barberId === barber.id ? callConfirm : null;
                 return (
                   <article
                     key={barber.id}
@@ -228,7 +277,7 @@ export default function WalkinQueueView({
                         <UserRound className="w-4 h-4 shrink-0" /> {barber.nama}
                       </p>
                       <span className={`text-[10px] font-bold uppercase tracking-wider border rounded-full px-2.5 py-1 ${style.badge}`}>
-                        {style.label}
+                        {booking ? `${style.label} · Booking` : style.label}
                       </span>
                     </div>
 
@@ -238,17 +287,78 @@ export default function WalkinQueueView({
                         <p className="text-xs font-semibold text-ink-soft truncate">{serving.customer_name || 'Tamu'}</p>
                         <p className="text-[11px] text-muted truncate">{serviceName(serving.service_id)}</p>
                       </div>
+                    ) : booking ? (
+                      <div className="bg-tint rounded-xl p-3" data-testid="queue-chair-booking">
+                        <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Booking {booking.startTime}</p>
+                        <p className="text-base font-extrabold text-primary truncate">{booking.patientName}</p>
+                        <p className="text-[11px] text-muted truncate">{booking.label}</p>
+                      </div>
                     ) : (
                       <p className="text-xs text-muted min-h-[3rem] flex items-center">
                         {status === 'break' ? 'Kapster sedang istirahat.' : 'Kursi kosong.'}
                       </p>
                     )}
 
+                    {nextBooking && untilBooking !== null && (
+                      <div
+                        className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                          bookingSoon ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-white border-line text-ink-soft'
+                        }`}
+                        data-testid="queue-chair-next-booking"
+                        data-soon={bookingSoon}
+                      >
+                        <CalendarClock className="w-4 h-4 shrink-0 mt-0.5" />
+                        <p className="min-w-0">
+                          <span className="font-bold">Booking {nextBooking.startTime}</span> · {nextBooking.patientName}
+                          <span className="block text-[11px] opacity-80 truncate">
+                            {nextBooking.label} · {bookingTimingLabel(untilBooking)}
+                          </span>
+                        </p>
+                      </div>
+                    )}
+
+                    {canCheckIn && nextBooking && (
+                      <button
+                        type="button"
+                        onClick={() => run(() => onCheckInBooking(nextBooking))}
+                        disabled={busy}
+                        className="w-full h-12 rounded-xl border-2 border-secondary text-secondary text-xs font-bold flex items-center justify-center gap-2 hover:bg-tint cursor-pointer disabled:opacity-50"
+                      >
+                        <UserCheck className="w-4 h-4" /> Pelanggan Datang ({nextBooking.patientName})
+                      </button>
+                    )}
+
+                    {confirm && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2" role="alert">
+                        <p className="text-xs font-semibold text-amber-900 flex gap-2">
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          {barber.nama} ada booking {confirm.bookingTime}. Layanan {formatQueueNo(confirm.queueNo)} sekitar {confirm.durationMin} menit, bisa melewati jam booking. Tetap panggil?
+                        </p>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleCallNext(barber, nextBooking, true)}
+                            disabled={busy}
+                            className="flex-1 h-12 rounded-xl bg-secondary text-white text-xs font-bold hover:bg-primary cursor-pointer disabled:opacity-50"
+                          >
+                            Tetap Panggil
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCallConfirm(null)}
+                            className="flex-1 h-12 rounded-xl border border-line bg-white text-xs font-bold text-ink-soft hover:bg-tint cursor-pointer"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex gap-2">
-                      {serving ? (
+                      {busyChair ? (
                         <button
                           type="button"
-                          onClick={() => onSettleEntry(serving)}
+                          onClick={() => (serving ? onSettleEntry(serving) : booking && onSettleBooking(booking))}
                           className="flex-1 h-12 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center gap-2 hover:bg-primary cursor-pointer"
                         >
                           <CreditCard className="w-4 h-4" /> Selesai & Bayar
@@ -256,14 +366,14 @@ export default function WalkinQueueView({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => handleCallNext(barber)}
-                          disabled={busy || status === 'break' || !hasNext}
+                          onClick={() => handleCallNext(barber, nextBooking)}
+                          disabled={busy || status === 'break' || !hasNext || Boolean(confirm)}
                           className="flex-1 h-12 rounded-xl bg-secondary text-white text-xs font-bold flex items-center justify-center gap-2 hover:bg-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <BellRing className="w-4 h-4" /> Panggil Berikutnya
                         </button>
                       )}
-                      {!serving && (
+                      {!busyChair && (
                         <button
                           type="button"
                           onClick={() => run(() => onToggleBreak(barber))}
