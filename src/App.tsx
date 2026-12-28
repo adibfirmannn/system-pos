@@ -44,6 +44,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useWalkinQueue } from './hooks/useWalkinQueue';
 import { appointmentTsFromSlot } from './utils/walkinQueue';
+import { mergeCustomerCache } from './utils/customerCache';
 import OwnerPinSettings from './components/OwnerPinSettings';
 import {
   selectRevenue,
@@ -341,14 +342,11 @@ export default function App() {
             notes: c.catatan_khusus || undefined
           }));
 
-          // FIX: Merge strategy — read existing local cache first, keep local-only customers
-          // (those pending sync and not yet in Supabase), then overwrite with fresh Supabase data.
-          const localTx = db.transaction('LOCAL_CUSTOMER_CACHE', 'readonly');
-          const existingLocal: Customer[] = await localTx.objectStore('LOCAL_CUSTOMER_CACHE').getAll();
-          
-          const supabaseIds = new Set(mappedFromSupabase.map(c => c.id));
-          const pendingLocalOnly = existingLocal.filter(c => !supabaseIds.has(c.id));
-          const merged = [...mappedFromSupabase, ...pendingLocalOnly];
+          // Pelanggan lokal yang tidak ada di server hanya dipertahankan kalau
+          // CREATE_CUSTOMER-nya masih di antrean; yang lain sudah dihapus di server.
+          const existingLocal: Customer[] = await db.getAll('LOCAL_CUSTOMER_CACHE');
+          const queueKeys = await db.getAllKeys('OFFLINE_MUTATION_QUEUE');
+          const merged = mergeCustomerCache(mappedFromSupabase, existingLocal, queueKeys);
 
           // Write merged result back to cache
           const writeTx = db.transaction('LOCAL_CUSTOMER_CACHE', 'readwrite');
@@ -1144,10 +1142,14 @@ export default function App() {
       // since the customer is being deleted, we cancel any unsynced creation/update.
       const queueTx = db.transaction('OFFLINE_MUTATION_QUEUE', 'readwrite');
       const queueStore = queueTx.objectStore('OFFLINE_MUTATION_QUEUE');
-      const pendingMutation = await queueStore.get(id);
-      if (pendingMutation && (pendingMutation.type === 'CREATE_CUSTOMER' || pendingMutation.type === 'UPDATE_CUSTOMER')) {
-        await queueStore.delete(id);
-        console.log(`Cancelled pending customer mutation in queue for ID: ${id}`);
+      // CREATE_CUSTOMER berkunci id pelanggan; UPDATE_CUSTOMER berkunci
+      // "UPDATE_CUSTOMER:<id>:<uuid>" (lihat utils/queueKey.js).
+      const queueKeys = await queueStore.getAllKeys();
+      for (const key of queueKeys) {
+        if (key === id || String(key).startsWith(`UPDATE_CUSTOMER:${id}:`)) {
+          await queueStore.delete(key);
+          console.log(`Cancelled pending customer mutation in queue: ${String(key)}`);
+        }
       }
       await queueTx.done;
 

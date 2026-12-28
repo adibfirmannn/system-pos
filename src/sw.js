@@ -13,7 +13,7 @@ import {
   decryptData,
   sendTelemetry
 } from './utils/storageEngine';
-import { batchCoalesceMutations, buildQueueEntryRow, buildQueueEntryUpdate, buildServiceRow, buildServiceUpdate, buildStockMovementRow, buildCategoryRow, buildCategoryUpdate } from './utils/syncEngine';
+import { batchCoalesceMutations, isDuplicateConflict, isShiftCloseApplied, buildCashShiftRow, buildCashShiftClose, buildCustomerRow, buildCustomerUpdate, buildQueueEntryRow, buildQueueEntryUpdate, buildServiceRow, buildServiceUpdate, buildStockMovementRow, buildCategoryRow, buildCategoryUpdate } from './utils/syncEngine';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
 // Menangkap semua unhandled promise rejection di dalam service worker context
@@ -205,30 +205,35 @@ async function backgroundSyncFlush() {
       };
 
       if (mut.type === 'CREATE_CUSTOMER') {
-        const custBody = {
-          id: mut.payload.id,
-          nama_lengkap: mut.payload.name,
-          nomor_telepon: mut.payload.phone,
-          discount_id: mut.payload.discount_id || null,
-          catatan_khusus: mut.payload.notes || null,
-          membership_tier: mut.payload.tier || 'Silver',
-          total_omset: mut.payload.totalOmset || 0.00,
-          total_kunjungan: mut.payload.totalVisits || 1
-        };
-        console.log('[SYNC-TRACE][10] SW sending CREATE_CUSTOMER to Supabase REST:', JSON.stringify(custBody));
-        // Upsert customer baru ke tabel customers
-        response = await fetch(`${supabaseUrl}/rest/v1/customers`, {
+        // Sama dengan syncEngine.js. ignore-duplicates: replay ulang tidak menimpa
+        // total kunjungan/omzet di server.
+        response = await fetch(`${supabaseUrl}/rest/v1/customers?on_conflict=id`, {
           method: 'POST',
           headers: {
             ...headers,
-            'Prefer': 'resolution=merge-duplicates,return=representation'
+            'Prefer': 'resolution=ignore-duplicates,return=minimal'
           },
-          body: JSON.stringify(custBody)
+          body: JSON.stringify(buildCustomerRow(mut.payload))
         });
-        const respClone = response.clone();
-        const respText = await respClone.text().catch(() => '');
-        console.log(`[SYNC-TRACE][10a] SW CREATE_CUSTOMER response: status=${response.status} body=${respText.substring(0, 300)}`);
-
+      } else if (mut.type === 'UPDATE_CUSTOMER') {
+        // PATCH, bukan upsert: pelanggan yang sudah dihapus tidak dibuat ulang.
+        response = await fetch(`${supabaseUrl}/rest/v1/customers?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(buildCustomerUpdate(mut.payload))
+        });
+      } else if (mut.type === 'DELETE_CUSTOMER') {
+        // Pelanggan yang punya nota/booking ditolak server (23503) -> karantina di Step 4.
+        response = await fetch(`${supabaseUrl}/rest/v1/customers?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'DELETE',
+          headers: {
+            ...headers,
+            'Prefer': 'return=minimal'
+          }
+        });
       } else if (mut.type === 'CREATE_APPOINTMENT') {
         const bodyObj = {
           id: mut.payload.id,
@@ -404,12 +409,10 @@ async function backgroundSyncFlush() {
           })
         });
 
-        if (!response.ok) {
-          const errBody = await response.text().catch(() => response.statusText);
-          throw new Error(`Transaction insert failed [${response.status}]: ${errBody}`);
-        }
-
-        if (Array.isArray(mut.payload.cart) && mut.payload.cart.length > 0) {
+        // Penolakan server (mis. 23503 shift belum ada) tidak dilempar sebagai error:
+        // response yang gagal diteruskan ke Step 4 supaya masuk karantina, bukan
+        // dicoba ulang selamanya sambil menahan antrean di belakangnya.
+        if (response.ok && Array.isArray(mut.payload.cart) && mut.payload.cart.length > 0) {
           const itemsToUpsert = mut.payload.cart.map(item => ({
             transaction_id: mut.payload.id,
             service_id: item.service_id,
@@ -428,13 +431,10 @@ async function backgroundSyncFlush() {
             body: JSON.stringify(itemsToUpsert)
           });
 
-          if (!itemResponse.ok) {
-            const errBody = await itemResponse.text().catch(() => itemResponse.statusText);
-            throw new Error(`Cart items push failed [${itemResponse.status}]: ${errBody}`);
-          }
+          if (!itemResponse.ok) response = itemResponse;
         }
 
-        if (finalStatus !== 'Draft') {
+        if (response.ok && finalStatus !== 'Draft') {
           const finalizeResponse = await fetch(`${supabaseUrl}/rest/v1/transactions?id=eq.${encodeURIComponent(mut.payload.id)}&status=eq.Draft`, {
             method: 'PATCH',
             headers: {
@@ -444,9 +444,35 @@ async function backgroundSyncFlush() {
             body: JSON.stringify({ status: finalStatus })
           });
 
-          if (!finalizeResponse.ok) {
-            const errBody = await finalizeResponse.text().catch(() => finalizeResponse.statusText);
-            throw new Error(`Transaction finalize failed [${finalizeResponse.status}]: ${errBody}`);
+          if (!finalizeResponse.ok) response = finalizeResponse;
+        }
+      } else if (mut.type === 'CREATE_CASH_SHIFT') {
+        // Sama dengan syncEngine.js. ignore-duplicates: replay ulang tidak membuka lagi
+        // shift yang sudah ditutup. Penolakan server diteruskan ke Step 4.
+        response = await fetch(`${supabaseUrl}/rest/v1/cash_shifts?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=ignore-duplicates,return=minimal'
+          },
+          body: JSON.stringify(buildCashShiftRow(mut.payload))
+        });
+      } else if (mut.type === 'CLOSE_CASH_SHIFT') {
+        response = await fetch(`${supabaseUrl}/rest/v1/cash_shifts?id=eq.${encodeURIComponent(mut.payload.id)}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify(buildCashShiftClose(mut.payload))
+        });
+
+        // PATCH tanpa baris yang cocok tetap 200. Shift belum ada di server:
+        // coba lagi nanti (syncEngine yang menghitung retry lalu mengarantina).
+        if (response.ok) {
+          const rows = await response.clone().json().catch(() => []);
+          if (!isShiftCloseApplied(rows)) {
+            throw new Error(`Shift ${mut.payload.id} belum ada di server; tutup shift dicoba lagi.`);
           }
         }
       } else if (mut.type === 'UPDATE_TRANSACTION') {
@@ -577,15 +603,18 @@ async function backgroundSyncFlush() {
           await successTx.done;
           successCount++;
           console.log(`Service Worker Sync: Successfully synced mutation #${mut.queueId}`);
-        } else if (response.status === 409) {
-          // Conflict: data sudah ada — anggap sukses, quarantine dari queue
-          console.warn(`Service Worker Sync: 409 Conflict for mutation #${mut.queueId}. Quarantining.`);
-          const conflictTx = db.transaction('OFFLINE_MUTATION_QUEUE', 'readwrite');
-          await conflictTx.objectStore('OFFLINE_MUTATION_QUEUE').delete(mut.queueId);
-          await conflictTx.done;
-          successCount++;
         } else {
           const errorText = await response.text().catch(() => response.statusText);
+          if (isDuplicateConflict(response.status, errorText)) {
+            // 409 + 23505: data sudah ada di server, aman dihapus dari antrean.
+            // 409 lain (mis. 23503 data induk belum ada) jatuh ke karantina di bawah.
+            console.warn(`Service Worker Sync: 409 Conflict (23505, data sudah ada) for mutation #${mut.queueId}. Removing from queue.`);
+            const conflictTx = db.transaction('OFFLINE_MUTATION_QUEUE', 'readwrite');
+            await conflictTx.objectStore('OFFLINE_MUTATION_QUEUE').delete(mut.queueId);
+            await conflictTx.done;
+            successCount++;
+            continue;
+          }
           failCount++;
           lastErrorMsg = `SW Server sync error ${response.status}: ${errorText}`;
           

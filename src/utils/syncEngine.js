@@ -158,6 +158,81 @@ const LEGACY_MUTATION_TYPES = {
   UPDATE_THERAPIST: 'UPDATE_BARBER',
 };
 
+/**
+ * PostgREST mengirim beberapa penolakan Postgres sebagai HTTP 409:
+ * 23505 (unique, data sudah ada) dan 23503 (foreign key, data induk belum ada).
+ * Hanya 23505 yang aman dihapus dari antrean; selain itu ditangani sebagai gagal
+ * (23503 masuk karantina), supaya nota tidak hilang diam-diam.
+ */
+export function isDuplicateConflict(status, bodyText) {
+  if (status !== 409) return false;
+  try {
+    return JSON.parse(bodyText || '').code === '23505';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * UPDATE yang tidak menemukan baris tetap dijawab 200 oleh PostgREST. Tutup shift
+ * dianggap berhasil hanya kalau baris shift-nya benar-benar berubah; kalau shift
+ * belum ada di server, mutasi dicoba lagi lalu masuk karantina, tidak dibuang.
+ */
+export function isShiftCloseApplied(rows) {
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+/** Baris cash_shifts untuk CREATE_CASH_SHIFT (dipakai syncEngine dan sw.js). */
+export function buildCashShiftRow(p) {
+  return {
+    id: p.id,
+    cashier_id: p.cashier_id,
+    operator_name: p.operator_name,
+    starting_cash: Math.round(Number(p.starting_cash) || 0),
+    expected_cash: Math.round(Number(p.expected_cash) || 0),
+    status: 'Open',
+    start_time: p.start_time || new Date().toISOString()
+  };
+}
+
+/** Kolom yang diubah CLOSE_CASH_SHIFT (dipakai syncEngine dan sw.js). */
+export function buildCashShiftClose(p) {
+  return {
+    actual_cash: Math.round(Number(p.actual_cash) || 0),
+    expected_cash: Math.round(Number(p.expected_cash) || 0),
+    status: 'Closed',
+    end_time: p.end_time || new Date().toISOString()
+  };
+}
+
+/**
+ * Baris customers untuk CREATE_CUSTOMER (dipakai syncEngine dan sw.js).
+ * Hanya kolom yang ada di tabel; email/customer_type dari tipe UI tidak ada di DB
+ * (dulu ikut dikirim sehingga ditolak PGRST204 dan masuk karantina).
+ */
+export function buildCustomerRow(p) {
+  return {
+    id: p.id,
+    nama_lengkap: p.name,
+    nomor_telepon: p.phone || null,
+    discount_id: p.discount_id || null,
+    catatan_khusus: p.notes || null,
+    membership_tier: p.tier || 'Silver',
+    total_omset: Math.round(Number(p.totalOmset) || 0),
+    total_kunjungan: Number(p.totalVisits) || 0
+  };
+}
+
+/** Kolom yang diubah UPDATE_CUSTOMER: isian form edit saja, total kunjungan/omzet tidak ditimpa. */
+export function buildCustomerUpdate(p) {
+  return {
+    nama_lengkap: p.name,
+    nomor_telepon: p.phone || null,
+    catatan_khusus: p.notes || null,
+    membership_tier: p.tier || 'Silver'
+  };
+}
+
 export function normalizeLegacyMutation(m) {
   const type = LEGACY_MUTATION_TYPES[m.type] || m.type;
   let payload = m.payload;
@@ -383,23 +458,6 @@ async function handleMutationFailure(mut, errorMsg, isNonTransient = false) {
 
     const shouldQuarantine = isNonTransient || currentRetryCount >= 5;
 
-    // Standardized Telemetry Schema Event
-    await emitWarn({
-      correlationId: queueItem.correlationId || 'NO_CORRELATION',
-      eventType: shouldQuarantine ? 'DLQ_ACTIVATION' : 'RETRY_ATTEMPT',
-      layer: 'SYNC',
-      entityId: mut.payload?.id || null,
-      message: shouldQuarantine 
-        ? `Mutation quarantined. Limit reached or non-transient. Error: ${errorMsg}`
-        : `Mutation sync failed (attempt ${currentRetryCount}). Error: ${errorMsg}`,
-      metadata: {
-        queueId: targetId,
-        mutationType: mut.type,
-        retryCount: currentRetryCount,
-        error: errorMsg
-      }
-    });
-
     if (shouldQuarantine) {
       // Transfer to QUARANTINED_MUTATIONS
       await quarantineStore.put({
@@ -425,6 +483,24 @@ async function handleMutationFailure(mut, errorMsg, isNonTransient = false) {
     }
 
     await tx.done;
+
+    // Telemetry sesudah tx.done: await non-IndexedDB di tengah transaksi membuat
+    // transaksi selesai duluan (TransactionInactiveError), karantina tidak tersimpan.
+    await emitWarn({
+      correlationId: queueItem.correlationId || 'NO_CORRELATION',
+      eventType: shouldQuarantine ? 'DLQ_ACTIVATION' : 'RETRY_ATTEMPT',
+      layer: 'SYNC',
+      entityId: mut.payload?.id || null,
+      message: shouldQuarantine 
+        ? `Mutation quarantined. Limit reached or non-transient. Error: ${errorMsg}`
+        : `Mutation sync failed (attempt ${currentRetryCount}). Error: ${errorMsg}`,
+      metadata: {
+        queueId: targetId,
+        mutationType: mut.type,
+        retryCount: currentRetryCount,
+        error: errorMsg
+      }
+    });
   } catch (err) {
     console.error(`[SYNC] Error in handleMutationFailure for mutation #${targetId}:`, err);
     await emitError({
@@ -570,28 +646,13 @@ async function doFlushMutationQueue() {
           text: async () => 'SIMULATED_FAILURE'
         };
       } else if (mut.type === 'CREATE_CUSTOMER') {
-        const customerPayload = {
-          id: mut.payload.id,
-          nama_lengkap: mut.payload.name,
-          nomor_telepon: mut.payload.phone || null,
-          email: mut.payload.email || null,
-          discount_id: mut.payload.discount_id || null,
-          catatan_khusus: mut.payload.notes || null,
-          membership_tier: mut.payload.tier || 'Silver',
-          total_omset: mut.payload.totalOmset || 0.00,
-          total_kunjungan: mut.payload.totalVisits || 1,
-          customer_type: mut.payload.customer_type || 'STANDARD'
-        };
-        console.log('[CREATE_CUSTOMER] Payload sebelum dikirim ke Supabase:', JSON.stringify(customerPayload));
-
+        // ignoreDuplicates: replay ulang tidak menimpa total kunjungan/omzet di server.
         const query = supabase
           .from('customers')
-          .upsert(customerPayload)
+          .upsert(buildCustomerRow(mut.payload), { onConflict: 'id', ignoreDuplicates: true })
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
-
-        console.log('[CREATE_CUSTOMER] Respons Supabase:', JSON.stringify({ data, error, status }));
 
         response = {
           ok: !error,
@@ -601,28 +662,14 @@ async function doFlushMutationQueue() {
         };
 
       } else if (mut.type === 'UPDATE_CUSTOMER') {
-        const customerPayload = {
-          id: mut.payload.id,
-          nama_lengkap: mut.payload.name,
-          nomor_telepon: mut.payload.phone || null,
-          email: mut.payload.email || null,
-          discount_id: mut.payload.discount_id || null,
-          catatan_khusus: mut.payload.notes || null,
-          membership_tier: mut.payload.tier || 'Silver',
-          total_omset: mut.payload.totalOmset || 0.00,
-          total_kunjungan: mut.payload.totalVisits || 0,
-          customer_type: mut.payload.customer_type || 'STANDARD'
-        };
-        console.log('[UPDATE_CUSTOMER] Payload sebelum dikirim ke Supabase:', JSON.stringify(customerPayload));
-
+        // update, bukan upsert: pelanggan yang sudah dihapus tidak dibuat ulang.
         const query = supabase
           .from('customers')
-          .upsert(customerPayload)
+          .update(buildCustomerUpdate(mut.payload))
+          .eq('id', mut.payload.id)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
-
-        console.log('[UPDATE_CUSTOMER] Respons Supabase:', JSON.stringify({ data, error, status }));
 
         response = {
           ok: !error,
@@ -879,17 +926,11 @@ async function doFlushMutationQueue() {
           text: async () => JSON.stringify(error || data)
         };
       } else if (mut.type === 'CREATE_CASH_SHIFT') {
+        // ignoreDuplicates: replay ulang (mis. sw.js dan halaman jalan bersamaan) tidak
+        // boleh membuka lagi shift yang sudah ditutup.
         const query = supabase
           .from('cash_shifts')
-          .upsert({
-            id: mut.payload.id,
-            cashier_id: mut.payload.cashier_id,
-            operator_name: mut.payload.operator_name,
-            starting_cash: mut.payload.starting_cash,
-            expected_cash: mut.payload.expected_cash,
-            status: mut.payload.status || 'Open',
-            start_time: mut.payload.start_time || new Date().toISOString()
-          })
+          .upsert(buildCashShiftRow(mut.payload), { onConflict: 'id', ignoreDuplicates: true })
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
@@ -903,22 +944,21 @@ async function doFlushMutationQueue() {
       } else if (mut.type === 'CLOSE_CASH_SHIFT') {
         const query = supabase
           .from('cash_shifts')
-          .update({
-            actual_cash: mut.payload.actual_cash,
-            expected_cash: mut.payload.expected_cash,
-            status: 'Closed',
-            end_time: mut.payload.end_time || new Date().toISOString()
-          })
+          .update(buildCashShiftClose(mut.payload))
           .eq('id', mut.payload.id)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;
+        const notFound = !error && !isShiftCloseApplied(data);
+        const failure = error || (notFound
+          ? { code: 'SHIFT_NOT_FOUND', message: `Shift ${mut.payload.id} belum ada di server; tutup shift dicoba lagi.` }
+          : null);
 
         response = {
-          ok: !error,
-          status: status,
-          json: async () => error ? error : data,
-          text: async () => JSON.stringify(error || data)
+          ok: !failure,
+          status: notFound ? 404 : status,
+          json: async () => failure || data,
+          text: async () => JSON.stringify(failure || data)
         };
       } else if (mut.type === 'CREATE_BARBER') {
         const query = supabase
@@ -1066,8 +1106,8 @@ async function doFlushMutationQueue() {
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('global-sync-complete'));
           }
-        } else if (response.status === 409) {
-          console.warn(`Sync Engine: 409 Conflict for mutation #${mut.queueId}. Deleting to unblock queue.`);
+        } else if (isDuplicateConflict(response.status, await response.text().catch(() => ''))) {
+          console.warn(`Sync Engine: 409 Conflict (23505, data sudah ada) for mutation #${mut.queueId}. Deleting to unblock queue.`);
           const targetId = mut.id || mut.queueId;
           if (targetId) {
             try {

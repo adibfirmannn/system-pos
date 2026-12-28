@@ -14,7 +14,9 @@
 ## Masalah teknis yang diketahui
 
 - Nomor antrean walk-in dibuat di tablet, jadi aman untuk satu tablet saja. Dua tablet yang offline bersamaan bisa membuat nomor kembar; salah satunya ditolak server dan masuk karantina.
-- `src/sw.js` belum menangani semua tipe mutasi (mis. `CREATE_CASH_SHIFT`, `CLOSE_CASH_SHIFT`, `UPDATE_CUSTOMER`). Saat service worker aktif, tipe itu diam di antrean.
+- `src/sw.js` sudah menangani shift, pelanggan, dan nota (doc 09). Sisa: tipe lain (layanan, kapster, janji temu, antrean walk-in, stok, kategori) yang ditolak server tidak masuk karantina dan dicoba terus.
+- Service worker dan `syncEngine` bisa mengirim antrean yang sama bersamaan (tanpa kunci). Aman karena kiriman ulang idempoten, tapi request jadi dobel.
+- Hapus pelanggan yang masih punya nota saat offline belum diuji di browser (seharusnya masuk karantina).
 - Booking yang dibuat sebelum perbaikan 06 tersimpan 7 jam terlalu lambat (09:00 tercatat 09:00 UTC = 16:00 WIB). Booking baru sudah benar; data lama perlu dibuat ulang.
 - Kalender Matriks Janji Temu menampilkan semua booking tanpa saring tanggal, dan pengecekan bentrok ikut menghitung booking yang sudah `Done`.
 - Setelah Clear site data lalu login, daftar kapster di papan antrean kadang kosong sampai halaman di-reload (data diambil sebelum sesi login siap).
