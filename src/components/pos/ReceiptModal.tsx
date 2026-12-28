@@ -1,10 +1,11 @@
 import { SHOP_PROFILE, PAYMENT_METHOD_LABEL } from '../../config/shopProfile';
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw } from 'lucide-react';
+import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw, MessageCircle, Send } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift, Barber } from '../../types';
 import { cartLineKey } from '../../utils/cartLines';
 import { HistoryStatus } from '../../utils/transactionHistory';
+import { buildWhatsAppReceiptText, buildWhatsAppUrl, normalizeWhatsAppNumber } from '../../utils/whatsappReceipt';
 import VoidWithPinForm from './VoidWithPinForm';
 
 interface ReceiptModalProps {
@@ -31,6 +32,8 @@ interface ReceiptModalProps {
   barbers?: Barber[];
   /** Diisi saat cetak ulang dari Riwayat: sembunyikan input uang & void, status dari nota. */
   reprintStatus?: HistoryStatus;
+  /** Nomor HP pelanggan untuk isian awal "Kirim Struk WA" (boleh kosong, kasir bisa mengetik). */
+  customerPhone?: string | null;
 }
 
 export default function ReceiptModal({
@@ -54,9 +57,23 @@ export default function ReceiptModal({
   transactionId,
   transactionAt,
   reprintStatus,
+  customerPhone,
 }: ReceiptModalProps) {
   // Hook harus dipanggil sebelum early return (aturan hooks React)
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
+  const [isWaFormOpen, setIsWaFormOpen] = React.useState(false);
+  const [waPhone, setWaPhone] = React.useState('');
+  const [waError, setWaError] = React.useState('');
+
+  // Modal di Terminal POS tetap ter-mount, jadi isian WA direset setiap kali dibuka.
+  React.useEffect(() => {
+    if (isOpen) {
+      setIsWaFormOpen(false);
+      // Nomor tidak valid (mis. pelanggan tamu 000000000000) tidak dijadikan isian awal.
+      setWaPhone(normalizeWhatsAppNumber(customerPhone) ? customerPhone || '' : '');
+      setWaError('');
+    }
+  }, [isOpen, customerPhone]);
 
   if (!isOpen) return null;
 
@@ -79,6 +96,39 @@ export default function ReceiptModal({
   // Cetak ulang: uang diterima tidak disimpan, jadi tampilkan sebesar total tanpa kembalian
   const cashPaid = paymentMethod === 'Cash' && !isReprint ? (isNaN(cashPaidVal) ? grandTotal : cashPaidVal) : grandTotal;
   const changeAmount = Math.max(0, cashPaid - grandTotal);
+
+  // Nota yang dibatalkan tidak dikirim ke pelanggan.
+  const canSendWhatsApp = reprintStatus !== 'Voided';
+
+  const handleSendWhatsApp = () => {
+    const phone = normalizeWhatsAppNumber(waPhone);
+    if (!phone) {
+      setWaError('Nomor WhatsApp tidak valid. Contoh: 081234567890.');
+      return;
+    }
+    setWaError('');
+    const text = buildWhatsAppReceiptText({
+      shopName: SHOP_PROFILE.name,
+      receiptNumber,
+      date: formattedDate,
+      time: formattedTime,
+      cashierName: activeShift?.operator_name || null,
+      customerName: currentCustomerName,
+      lines: cart.map((item) => ({
+        name: item.treatment.nama_layanan,
+        quantity: item.quantity,
+        price: item.treatment.harga_jual,
+        barberName: item.barberId ? barbers.find((b) => b.id === item.barberId)?.nama ?? null : null,
+      })),
+      subtotal,
+      discountAmount,
+      discountLabel: activeDiscount?.nama ?? null,
+      grandTotal,
+      paymentLabel,
+      footerNote: SHOP_PROFILE.footerNote,
+    });
+    window.open(buildWhatsAppUrl(phone, text), '_blank', 'noopener');
+  };
 
   // Portal ke body supaya modal tidak tertutup sidebar (z-40) di layar 768px.
   return createPortal(
@@ -348,6 +398,47 @@ export default function ReceiptModal({
             <FileText className="w-4 h-4" />
             Cetak Struk Thermal
           </button>
+
+          {canSendWhatsApp && (
+            isWaFormOpen ? (
+              <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-3 space-y-2 text-left" data-testid="receipt-wa-form">
+                <label htmlFor="receipt-wa-phone" className="text-[10px] font-bold uppercase tracking-wider text-zinc-600 block">
+                  Nomor WhatsApp Pelanggan
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="receipt-wa-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoFocus
+                    value={waPhone}
+                    onChange={(e) => { setWaPhone(e.target.value); setWaError(''); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleSendWhatsApp(); }}
+                    placeholder="08xxxxxxxxxx"
+                    className="flex-1 min-w-0 min-h-12 text-xs px-3 rounded-xl border border-zinc-200 bg-white focus:outline-none focus:border-secondary text-zinc-900 font-bold"
+                  />
+                  <button
+                    onClick={handleSendWhatsApp}
+                    data-testid="receipt-wa-send"
+                    className="min-h-12 px-4 bg-secondary text-white font-bold uppercase tracking-wider text-[10px] rounded-xl hover:bg-primary cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Buka WA
+                  </button>
+                </div>
+                {waError && <p className="text-[10px] font-semibold text-red-600" role="alert">{waError}</p>}
+              </div>
+            ) : (
+              <button
+                onClick={() => setIsWaFormOpen(true)}
+                data-testid="receipt-wa-open"
+                className="w-full min-h-12 bg-white border border-line text-primary font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-tint shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-all duration-150"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Kirim Struk WA
+              </button>
+            )
+          )}
 
           <button
             onClick={onClose}

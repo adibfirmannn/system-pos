@@ -40,6 +40,7 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | 07 | `fix/tampilan-responsif` | Tampilan responsif: tombol sentuh minimal 48px (dijaga tes Playwright), menu samping bisa dibuka/tutup (rel ikon di tablet, laci di HP, navigasi bawah dihapus), tabel tidak melebar, Terminal POS dan Pengaturan rapi di HP | [07-tampilan-tablet.md](docs/changes/07-tampilan-tablet.md) |
 | 08 | `feat/produk-kategori` | Produk ritel dan stok barang (G-04): bagian Layanan/Produk di katalog, stok berkurang otomatis saat nota selesai dan kembali saat void, tambah stok/koreksi oleh Owner, peringatan stok menipis; dialog konfirmasi hapus layanan; kelola kategori layanan oleh Owner; menu Riwayat (tab Transaksi dengan kartu ringkasan, tab Stok) | [08-produk-kategori-dan-riwayat.md](docs/changes/08-produk-kategori-dan-riwayat.md) |
 | 09 | `fix/sinkron-shift-offline` | Sinkron offline: buka dan tutup shift masuk database sekali dengan urutan benar (juga lewat service worker), penolakan server masuk karantina, tambah/edit/hapus pelanggan offline tidak lagi ditolak, pelanggan yang dihapus tidak muncul lagi | [09-sinkron-shift-dan-pelanggan-offline.md](docs/changes/09-sinkron-shift-dan-pelanggan-offline.md) |
+| 10 | `feat/struk-whatsapp` | Kirim struk lewat WhatsApp (tautan `wa.me`) dari modal struk dan cetak ulang Riwayat; nomor HP pelanggan tersimpan di nota | [10-struk-whatsapp.md](docs/changes/10-struk-whatsapp.md) |
 
 ## Perintah
 

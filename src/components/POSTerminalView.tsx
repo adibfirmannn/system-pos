@@ -11,6 +11,7 @@ import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
+import { normalizeWhatsAppNumber } from '../utils/whatsappReceipt';
 import { buildCashShiftClose, buildCashShiftRow } from '../utils/syncEngine';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
@@ -94,6 +95,7 @@ export default function POSTerminalView({
   const [captureWA, setCaptureWA] = useState('');
   const [captureError, setCaptureError] = useState('');
   const [capturedCustomerName, setCapturedCustomerName] = useState('Walk-in Guest');
+  const [capturedCustomerPhone, setCapturedCustomerPhone] = useState('');
 
   // --- Catalog & Cart ---
   const [searchTerm, setSearchTerm] = useState('');
@@ -499,7 +501,8 @@ export default function POSTerminalView({
 
     const finalCustomerId = CHECKOUT_V2_ENABLED ? null : selectedCustomerId;
     const finalCustomerName = CHECKOUT_V2_ENABLED ? null : activeCustomer.name;
-    const finalCustomerPhone = CHECKOUT_V2_ENABLED ? null : null;
+    // Disimpan di nota supaya struk WA dari Riwayat bisa langsung terisi nomornya.
+    const finalCustomerPhone = CHECKOUT_V2_ENABLED || !normalizeWhatsAppNumber(activeCustomer.phone) ? null : activeCustomer.phone;
 
     const tx: OfflineTransaction = {
       id: txId,
@@ -617,6 +620,7 @@ export default function POSTerminalView({
     setLastTransactionAt(tx.created_at);
     if (CHECKOUT_V2_ENABLED) {
       setCapturedCustomerName('Walk-in Guest');
+      setCapturedCustomerPhone('');
       setCaptureName('');
       setCaptureWA('');
       setCaptureError('');
@@ -717,6 +721,7 @@ export default function POSTerminalView({
       }
 
       setCapturedCustomerName(finalCustName);
+      setCapturedCustomerPhone(finalCustPhone || '');
       setIsCustomerCaptureOpen(false);
       setIsCheckoutSuccessOpen(true);
 
@@ -1019,6 +1024,7 @@ export default function POSTerminalView({
         onClose={handleCloseReceipt}
         activeShift={activeShift}
         capturedCustomerName={capturedCustomerName}
+        customerPhone={CHECKOUT_V2_ENABLED ? capturedCustomerPhone : activeCustomer.phone}
         activeCustomer={activeCustomer}
         CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
         paymentMethod={paymentMethod}

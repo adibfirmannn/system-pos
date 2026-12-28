@@ -19,6 +19,8 @@ export interface HistoryEntry {
   discountAmount: number;
   paymentMethod: 'Cash' | 'QRIS' | 'Bank Transfer';
   customerName: string;
+  /** Nomor HP pelanggan di nota (untuk kirim struk WA); bisa kosong. */
+  customerPhone?: string | null;
   /** Alasan pembatalan (hanya nota Voided). */
   voidReason?: string | null;
   /** Nama kasir dari shift nota (cash_shifts.operator_name); kosong untuk nota di antrean. */
@@ -85,6 +87,7 @@ export interface ServerTransactionRow {
   discount_amount: number | string | null;
   payment_method: string | null;
   customer_name: string | null;
+  customer_phone?: string | null;
   void_reason?: string | null;
   cash_shifts?: { operator_name: string | null } | null;
   transaction_items?: {
@@ -104,6 +107,7 @@ export interface QueuedTransactionPayload {
   discount_amount?: number;
   payment_method: string;
   customer_name?: string | null;
+  customer_phone?: string | null;
   items?: { service_id: string; price_at_sale: number; quantity: number; barber_id: string | null }[];
 }
 
@@ -126,6 +130,7 @@ export function fromServerRow(row: ServerTransactionRow, treatments: Treatment[]
     discountAmount: Math.round(Number(row.discount_amount) || 0),
     paymentMethod: toPaymentMethod(row.payment_method),
     customerName: row.customer_name || GUEST_NAME,
+    customerPhone: row.customer_phone ?? null,
     voidReason: row.void_reason ?? null,
     operatorName: row.cash_shifts?.operator_name ?? null,
     items: (row.transaction_items || []).map((it) => ({
@@ -147,6 +152,7 @@ export function fromQueuedPayload(p: QueuedTransactionPayload, treatments: Treat
     discountAmount: Math.round(Number(p.discount_amount) || 0),
     paymentMethod: toPaymentMethod(p.payment_method),
     customerName: p.customer_name || GUEST_NAME,
+    customerPhone: p.customer_phone ?? null,
     items: (p.items || []).map((it) => ({
       serviceId: it.service_id,
       name: serviceName(it.service_id, treatments),

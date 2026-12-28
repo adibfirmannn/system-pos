@@ -68,6 +68,7 @@ export default function HistoryView({ initialTab, initialProductId, treatments, 
           onClose={() => setReprintEntry(null)}
           activeShift={activeShift}
           capturedCustomerName={reprintEntry.customerName}
+          customerPhone={reprintEntry.customerPhone}
           activeCustomer={REPRINT_CUSTOMER}
           CHECKOUT_V2_ENABLED
           paymentMethod={reprintEntry.paymentMethod}

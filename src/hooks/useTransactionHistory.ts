@@ -21,7 +21,7 @@ interface QueueRecord {
 }
 
 const SELECT_COLUMNS =
-  'id, created_at, status, total_amount, discount_amount, payment_method, customer_name, void_reason, cash_shifts(operator_name), transaction_items(service_id, quantity, price_at_sale, barber_id, services(nama_layanan))';
+  'id, created_at, status, total_amount, discount_amount, payment_method, customer_name, customer_phone, void_reason, cash_shifts(operator_name), transaction_items(service_id, quantity, price_at_sale, barber_id, services(nama_layanan))';
 
 /** Batas baris untuk filter rentang tanggal (jaga-jaga, satu barbershop jarang lebih dari ini sebulan). */
 const RANGE_ROW_LIMIT = 1000;
