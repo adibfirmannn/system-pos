@@ -272,3 +272,31 @@ Table walkin_queue {
   RPC set_barber_break(p_barber_id uuid, p_on_break bool): SECURITY DEFINER, cek role Owner/Kasir, hanya ubah is_on_break.
   '''
 }
+
+Table owner_pins {
+  user_id uuid [pk, ref: > users.id]
+  pin_hash text [not null]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Hash bcrypt (pgcrypto crypt/gen_salt('bf')) PIN Owner 6 digit untuk void.
+  RLS aktif tanpa policy: hanya dibaca/ditulis RPC SECURITY DEFINER.
+  RPC set_owner_pin(p_user_id uuid, p_pin text, p_old_pin text default null): hanya role Owner; ganti PIN yang sudah ada wajib PIN lama.
+  RPC has_owner_pin(p_user_id uuid default null): bool (NULL = ada PIN Owner aktif mana pun).
+  '''
+}
+
+Table void_pin_attempts {
+  id bigserial [pk]
+  transaction_id uuid
+  success bool [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: '''
+  Catatan percobaan PIN void. 5 gagal dalam 15 menit (sejak PIN benar terakhir) = terkunci.
+  RLS aktif tanpa policy.
+  RPC void_transaction(p_transaction_id uuid, p_reason text, p_pin text) -> 'ok' | 'wrong_pin' | 'locked' | 'no_pin':
+  hanya nota Done hari ini (Asia/Jakarta), voided_by = Owner pemilik PIN.
+  Trigger trg_guard_transaction_void di transactions: status Voided hanya lewat RPC ini, Voided tidak bisa diaktifkan lagi.
+  '''
+}

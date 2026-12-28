@@ -36,6 +36,7 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | 03 | `eca6263` | Pilih kapster per layanan dan laporan komisi (G-03) | [03-kapster-dan-komisi.md](docs/changes/03-kapster-dan-komisi.md) |
 | 04 | `feat/antrean-walkin` | Papan antrean walk-in dan status kursi (G-02) | [04-antrean-walkin-status-kursi.md](docs/changes/04-antrean-walkin-status-kursi.md) |
 | 05 | `fix/layanan-durasi-edit` | Durasi layanan tersimpan benar dan tombol edit layanan | [05-edit-layanan-dan-durasi.md](docs/changes/05-edit-layanan-dan-durasi.md) |
+| 06 | `feat/antrean-booking` | Booking tampil di papan antrean, check-in, perbaikan zona waktu janji temu, riwayat transaksi di Terminal POS, dan void wajib PIN Owner | [06-booking-riwayat-dan-void-pin.md](docs/changes/06-booking-riwayat-dan-void-pin.md) |
 
 ## Perintah
 

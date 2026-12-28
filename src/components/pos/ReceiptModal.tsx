@@ -1,8 +1,11 @@
 import { SHOP_PROFILE, PAYMENT_METHOD_LABEL } from '../../config/shopProfile';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle, FileText, Phone, Instagram, MapPin, Sparkle, Heart, Wallet, RotateCcw } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift, Barber } from '../../types';
 import { cartLineKey } from '../../utils/cartLines';
+import { HistoryStatus } from '../../utils/transactionHistory';
+import VoidWithPinForm from './VoidWithPinForm';
 
 interface ReceiptModalProps {
   isOpen: boolean;
@@ -20,16 +23,14 @@ interface ReceiptModalProps {
   discountAmount: number;
   activeDiscount: Discount | null;
   grandTotal: number;
-  showVoidInput: boolean;
-  setShowVoidInput: (show: boolean) => void;
-  voidReason: string;
-  setVoidReason: (reason: string) => void;
-  handleVoidTransaction: () => void;
-  isVoiding: boolean;
+  /** Dipanggil setelah void berhasil (PIN Owner dicek di server). Tanpa ini tombol void tidak tampil. */
+  onVoided?: () => void;
   transactionId?: string | null;
   transactionAt?: string | null;
   /** Untuk menampilkan nama kapster per layanan di nota */
   barbers?: Barber[];
+  /** Diisi saat cetak ulang dari Riwayat: sembunyikan input uang & void, status dari nota. */
+  reprintStatus?: HistoryStatus;
 }
 
 export default function ReceiptModal({
@@ -49,19 +50,20 @@ export default function ReceiptModal({
   discountAmount,
   activeDiscount,
   grandTotal,
-  showVoidInput,
-  setShowVoidInput,
-  voidReason,
-  setVoidReason,
-  handleVoidTransaction,
-  isVoiding,
+  onVoided,
   transactionId,
   transactionAt,
+  reprintStatus,
 }: ReceiptModalProps) {
   // Hook harus dipanggil sebelum early return (aturan hooks React)
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
 
   if (!isOpen) return null;
+
+  const isReprint = Boolean(reprintStatus);
+  const statusLabel = reprintStatus
+    ? { Done: 'CLOUD SYNCED', Voided: 'DIBATALKAN', Pending: 'TERCATAT LOKAL' }[reprintStatus]
+    : (isOnline ? 'CLOUD SYNCED' : 'TERCATAT LOKAL');
 
   const currentCustomerName = CHECKOUT_V2_ENABLED ? capturedCustomerName : activeCustomer.name;
   const kasirName = (activeShift?.operator_name || 'Front Desk').toUpperCase();
@@ -74,10 +76,12 @@ export default function ReceiptModal({
   
   // Calculate cash & change dynamically based on input, default to grandTotal if empty or non-cash
   const cashPaidVal = customCashPaid ? parseFloat(customCashPaid) : grandTotal;
-  const cashPaid = paymentMethod === 'Cash' ? (isNaN(cashPaidVal) ? grandTotal : cashPaidVal) : grandTotal;
+  // Cetak ulang: uang diterima tidak disimpan, jadi tampilkan sebesar total tanpa kembalian
+  const cashPaid = paymentMethod === 'Cash' && !isReprint ? (isNaN(cashPaidVal) ? grandTotal : cashPaidVal) : grandTotal;
   const changeAmount = Math.max(0, cashPaid - grandTotal);
 
-  return (
+  // Portal ke body supaya modal tidak tertutup sidebar (z-40) di layar 768px.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-md" onClick={onClose} />
@@ -86,6 +90,13 @@ export default function ReceiptModal({
       <div className="relative bg-white text-ink-soft max-w-sm w-full rounded-3xl p-6 shadow-premium-lg border border-line max-h-[90vh] overflow-y-auto anim-zoom-in">
         
         {/* Success Header */}
+        {isReprint ? (
+        <div className="flex flex-col items-center text-center no-print">
+          <FileText className="text-secondary w-10 h-10 mb-3" />
+          <h3 className="text-base font-bold text-ink-soft">Cetak Ulang Nota</h3>
+          <p className="text-[10px] text-zinc-500 font-semibold mt-1">Salinan nota dari riwayat shift.</p>
+        </div>
+        ) : (
         <div className="flex flex-col items-center text-center no-print">
           <CheckCircle className="text-[#4F8A6B] w-12 h-12 mb-3 animate-bounce" />
           <h3 className="text-base font-bold text-ink-soft">Transaksi Sukses!</h3>
@@ -95,6 +106,7 @@ export default function ReceiptModal({
               : 'Sedang offline: transaksi disimpan di tablet dan dikirim otomatis saat online.'}
           </p>
         </div>
+        )}
 
         {/* 58mm Thermal Simulation (Pure Black & White) */}
         <div className="mt-6 flex justify-center">
@@ -143,8 +155,13 @@ export default function ReceiptModal({
 
               <div className="w-full h-[0.5px] bg-zinc-900 my-2 opacity-60" />
               <p className="text-[9px] font-bold tracking-[0.2em] text-zinc-900 font-serif my-0.5">
-                NOTA KASIR
+                {isReprint ? 'NOTA KASIR (SALINAN)' : 'NOTA KASIR'}
               </p>
+              {reprintStatus === 'Voided' && (
+                <p className="text-[12px] font-bold tracking-[0.2em] text-zinc-900 border-2 border-zinc-900 px-2 py-0.5 mt-1" data-testid="receipt-voided-mark">
+                  DIBATALKAN
+                </p>
+              )}
             </div>
 
             {/* Metadata Section (Formatted with font-mono & strict spacing) */}
@@ -177,16 +194,14 @@ export default function ReceiptModal({
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Status</span>
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
-                <span className="font-bold">
-                  {isOnline ? 'CLOUD SYNCED' : 'TERCATAT LOKAL'}
-                </span>
+                <span className="font-bold">{statusLabel}</span>
               </div>
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Metode</span>
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
                 <span className="font-bold">{paymentLabel}</span>
               </div>
-              {!isOnline && paymentMethod !== 'Cash' && (
+              {!isReprint && !isOnline && paymentMethod !== 'Cash' && (
                 <div className="flex w-full">
                   <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Verif.</span>
                   <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
@@ -247,9 +262,9 @@ export default function ReceiptModal({
                 <span>SUBTOTAL</span>
                 <span className="font-medium text-zinc-900">Rp {subtotal.toLocaleString('id-ID')}</span>
               </div>
-              {discountAmount > 0 && activeDiscount && (
+              {discountAmount > 0 && (activeDiscount || isReprint) && (
                 <div className="flex justify-between items-center text-zinc-700">
-                  <span>DISKON ({activeDiscount.nama})</span>
+                  <span>DISKON{activeDiscount ? ` (${activeDiscount.nama})` : ''}</span>
                   <span className="font-bold text-zinc-950">- Rp {discountAmount.toLocaleString('id-ID')}</span>
                 </div>
               )}
@@ -269,7 +284,7 @@ export default function ReceiptModal({
                 </div>
                 <span className="font-medium text-zinc-900">Rp {cashPaid.toLocaleString('id-ID')}</span>
               </div>
-              {paymentMethod === 'Cash' && (
+              {paymentMethod === 'Cash' && !isReprint && (
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-1">
                   <RotateCcw className="w-2.5 h-2.5 text-zinc-800" />
@@ -299,7 +314,7 @@ export default function ReceiptModal({
         {/* Buttons & Input */}
         <div className="mt-6 flex flex-col gap-2 no-print font-sans">
           {/* Uang Diterima Input for Cash payment */}
-          {paymentMethod === 'Cash' && (
+          {paymentMethod === 'Cash' && !isReprint && (
             <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-3 space-y-2 text-left">
               <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-600 block">Jumlah Uang Diterima (Cash):</label>
               <div className="relative">
@@ -338,46 +353,16 @@ export default function ReceiptModal({
             onClick={onClose}
             className="w-full bg-line text-primary font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-accent/40 shadow-premium-sm cursor-pointer transition-all duration-150"
           >
-            Tutup &amp; Mulai Transaksi Baru
+            {isReprint ? 'Tutup' : <>Tutup &amp; Mulai Transaksi Baru</>}
           </button>
 
-          {!showVoidInput ? (
-            <button
-              onClick={() => setShowVoidInput(true)}
-              className="w-full bg-zinc-50 text-[#C85C5C] font-bold uppercase tracking-wider text-[10px] py-3 rounded-xl hover:bg-rose-50 transition-colors border border-line cursor-pointer"
-            >
-              Void Transaksi (Pembatalan)
-            </button>
-          ) : (
-            <div className="bg-tint border border-line rounded-2xl p-3.5 space-y-3.5 mt-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#C85C5C] text-left">Alasan Void Transaksi:</p>
-              <input
-                type="text"
-                value={voidReason}
-                onChange={(e) => setVoidReason(e.target.value)}
-                placeholder="Contoh: Salah input harga / Salah item..."
-                className="w-full text-xs p-2.5 rounded-xl border border-line bg-white focus:outline-none focus:border-muted text-ink-soft font-semibold"
-              />
-              <div className="flex gap-2 font-sans">
-                <button
-                  onClick={() => setShowVoidInput(false)}
-                  className="flex-1 bg-white border border-line text-ink-soft font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-tint"
-                >
-                  Batal
-                </button>
-                <button
-                  onClick={handleVoidTransaction}
-                  disabled={isVoiding || !voidReason.trim()}
-                  className="flex-1 bg-[#C85C5C] text-white font-bold uppercase tracking-wider text-[9px] py-2 rounded-xl cursor-pointer hover:bg-red-700 disabled:opacity-50"
-                >
-                  {isVoiding ? 'Memproses...' : 'Konfirmasi'}
-                </button>
-              </div>
-            </div>
+          {!isReprint && transactionId && onVoided && (
+            <VoidWithPinForm transactionId={transactionId} isOnline={isOnline} onVoided={onVoided} />
           )}
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -49,6 +49,8 @@ import { usePWAInstall } from './hooks/usePWAInstall';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useWalkinQueue } from './hooks/useWalkinQueue';
+import { appointmentTsFromSlot } from './utils/walkinQueue';
+import OwnerPinSettings from './components/OwnerPinSettings';
 import {
   selectRevenue,
   selectTransactionCount,
@@ -388,14 +390,15 @@ export default function App() {
         if (data) {
           const mappedApps: Appointment[] = data.map((a: any) => {
             const startTs = new Date(a.appointment_ts);
-            // Format start and end times in WIB (HH:MM)
-            const startTime = startTs.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            // Jam tampil selalu WIB, apa pun zona waktu perangkat
+            const wib = { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' } as const;
+            const startTime = startTs.toLocaleTimeString('id-ID', wib).replace(/\./g, ':');
             
             // Safely retrieve the service object (could be an array or object, or undefined)
             const serviceData = Array.isArray(a.services) ? a.services[0] : a.services;
             const duration = serviceData?.duration_minutes || 60;
             const endTs = new Date(startTs.getTime() + duration * 60 * 1000);
-            const endTime = endTs.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            const endTime = endTs.toLocaleTimeString('id-ID', wib).replace(/\./g, ':');
 
             // Safely retrieve barber and customer objects
             const barberData = Array.isArray(a.barbers) ? a.barbers[0] : a.barbers;
@@ -411,7 +414,8 @@ export default function App() {
               startTime,
               endTime,
               label: serviceData?.nama_layanan || 'Layanan Barbershop',
-              status: a.status || 'Scheduled'
+              status: a.status || 'Scheduled',
+              appointment_ts: a.appointment_ts
             };
           });
 
@@ -1148,9 +1152,9 @@ export default function App() {
   };
 
   const handleAddAppointment = async (app: Appointment) => {
-    // Determine target ISO timestamp
-    const todayStr = new Date().toISOString().split('T')[0];
-    const appointmentTs = `${todayStr}T${app.startTime}:00.000Z`;
+    // Jam slot adalah jam WIB hari ini (dulu ditulis sebagai UTC -> bergeser 7 jam)
+    const appointmentTs = appointmentTsFromSlot(app.startTime);
+    app = { ...app, appointment_ts: appointmentTs };
 
     const dbPayload = {
       id: app.id,
@@ -1343,6 +1347,13 @@ export default function App() {
       `Booking ${app.patientName} dipindahkan ke POS Terminal (Status: In Progress). Silakan selesaikan pembayaran.`,
       ...prev
     ]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  // Pelanggan booking datang: kursi kapster jadi Sedang Cukur, bayar nanti dari papan antrean
+  const handleCheckInAppointment = async (app: Appointment) => {
+    await updateAppointmentStatus(app, 'In Progress');
+    setNotifications(prev => [`${app.patientName} check-in di kursi ${app.barberName}.`, ...prev]);
     setNotificationsCount(n => n + 1);
   };
 
@@ -1683,6 +1694,9 @@ export default function App() {
                   onCancelEntry={walkinQueue.cancelEntry}
                   onSettleEntry={handleSettleQueueEntry}
                   onToggleBreak={handleToggleBarberBreak}
+                  appointments={appointments}
+                  onCheckInBooking={handleCheckInAppointment}
+                  onSettleBooking={handleSettleAppointment}
                 />
               </Suspense>
             ) : null
@@ -1743,6 +1757,10 @@ export default function App() {
                 </h2>
                 <p className="text-xs font-medium text-muted mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
               </div>
+
+              {userRole === 'Owner/Manager' && (
+                <OwnerPinSettings ownerUserId={currentUser.id} isOnline={isOnline} />
+              )}
 
               {/* Network, Role and General System state card */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
