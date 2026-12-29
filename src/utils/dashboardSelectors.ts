@@ -3,6 +3,8 @@
 // FSRMS v2.0 — Pure Selector Functions for Dashboard ViewModels
 // =========================================================================
 
+import { summarizeCashMovements, type CashMovement } from './cashMovements';
+
 export interface SelectorOfflineQueueItem {
   id: string;
   type: string;
@@ -272,17 +274,22 @@ export function selectMembershipTierCounts(customers: any[]): { Platinum: number
 
 /**
  * Formulates the active cashier shift summary.
- * expected_cash = starting_cash + online Cash sales.
+ * expected_cash = starting_cash + penjualan tunai + tip tunai - kas keluar.
+ * cashMovements = tip/kas keluar shift ini (sudah digabung dengan antrean, lihat mergeShiftCashMovements).
  */
 export function selectShiftSummary(
   activeShift: any,
   onlineTxs: SelectorOnlineTransaction[],
-  offlineQueue: SelectorOfflineQueueItem[] = []
+  offlineQueue: SelectorOfflineQueueItem[] = [],
+  cashMovements: CashMovement[] = []
 ): {
   id?: string;
   operatorName: string;
   shiftStatus: 'Open' | 'Closed';
   startingCash: number;
+  cashSales: number;
+  tipCash: number;
+  expenses: number;
   expectedCash: number;
   shiftDuration: string;
 } {
@@ -292,6 +299,9 @@ export function selectShiftSummary(
       operatorName: '',
       shiftStatus: 'Closed',
       startingCash: 0,
+      cashSales: 0,
+      tipCash: 0,
+      expenses: 0,
       expectedCash: 0,
       shiftDuration: '00:00'
     };
@@ -318,7 +328,11 @@ export function selectShiftSummary(
     )
     .reduce((sum, item) => sum + (Number(item.metadata?.total_amount) || 0), 0);
 
-  const expectedCash = Math.round(startingCash + onlineCashSum + offlineCashSum);
+  const cashSales = Math.round(onlineCashSum + offlineCashSum);
+  const { tipCash, expenses, drawerDelta } = summarizeCashMovements(
+    (Array.isArray(cashMovements) ? cashMovements : []).filter(m => m.shift_id === shiftId)
+  );
+  const expectedCash = Math.round(startingCash + cashSales + drawerDelta);
 
   // Calculate shift duration
   let shiftDuration = '00:00';
@@ -336,6 +350,9 @@ export function selectShiftSummary(
     operatorName: activeShift.operator_name || 'Kasir',
     shiftStatus: (activeShift.status as any) || 'Open',
     startingCash,
+    cashSales,
+    tipCash,
+    expenses,
     expectedCash,
     shiftDuration
   };

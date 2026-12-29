@@ -8,6 +8,7 @@ import {
   summarizeCommission,
   buildCommissionCsv,
 } from '../utils/commissionReport';
+import DateRangeInput from './DateRangeInput';
 
 interface BarberCommissionReportProps {
   isOnline: boolean;
@@ -86,25 +87,16 @@ export default function BarberCommissionReport({ isOnline }: BarberCommissionRep
           </button>
         ))}
         {period === 'custom' && (
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              aria-label="Dari tanggal"
-              value={customFrom}
-              max={today}
-              onChange={(e) => setCustomFrom(e.target.value)}
-              className="h-12 px-3 rounded-xl border border-line text-xs font-semibold text-ink-soft"
-            />
-            <span className="text-xs text-muted">s.d.</span>
-            <input
-              type="date"
-              aria-label="Sampai tanggal"
-              value={customTo}
-              max={today}
-              onChange={(e) => setCustomTo(e.target.value)}
-              className="h-12 px-3 rounded-xl border border-line text-xs font-semibold text-ink-soft"
-            />
-          </div>
+          <DateRangeInput
+            from={customFrom}
+            to={customTo}
+            max={today}
+            onChange={(from, to) => {
+              setCustomFrom(from);
+              setCustomTo(to);
+            }}
+            testId="commission-date-range"
+          />
         )}
       </div>
 

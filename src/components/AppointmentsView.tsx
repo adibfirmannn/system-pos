@@ -14,6 +14,9 @@ import {
   HelpCircle
 } from 'lucide-react';
 import { Appointment, Customer, Treatment, Barber } from '../types';
+import { jakartaYmd, addDaysYmd } from '../utils/commissionReport';
+import { appointmentTsFromSlot, bookingDateKey, bookingDateLabel } from '../utils/walkinQueue';
+import DatePickerButton from './DatePickerButton';
 
 interface AppointmentsViewProps {
   appointments: Appointment[];
@@ -97,8 +100,10 @@ export default function AppointmentsView({
   barberList,
   userRole
 }: AppointmentsViewProps) {
-  const [selectedDate, setSelectedDate] = useState('Hari ini, 24 Okt 2023');
-  const [viewMode, setViewMode] = useState<'Hari' | 'Minggu'>('Hari');
+  // Tanggal yang sedang dibuka (Asia/Jakarta). Hanya booking pada tanggal ini yang tampil dan dicek bentroknya.
+  const today = jakartaYmd();
+  const [viewDate, setViewDate] = useState(today);
+  const isPastDate = viewDate < today;
   const [activeTooltip, setActiveTooltip] = useState<string | null>('siti-conflict'); 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedAppIdForAction, setSelectedAppIdForAction] = useState<string | null>(null);
@@ -129,9 +134,9 @@ export default function AppointmentsView({
     notes: ''
   });
 
-  // Clean treatments without mock fallbacks
+  // Hanya layanan jasa yang bisa di-booking (produk ritel tidak punya jadwal)
   const activeTreatments = useMemo(() => {
-    return treatments || [];
+    return (treatments || []).filter((t) => t.jenis !== 'Produk');
   }, [treatments]);
 
   // Specialty lookup — derived from treatment categories per barber
@@ -144,7 +149,8 @@ export default function AppointmentsView({
   // Map app-wide state to local list
   const dynamicAppointments = useMemo(() => {
     // Map additional custom ones dynamically
-    const customList = appointments.map((app, index) => {
+    // Booking lama tanpa appointment_ts dianggap hari ini supaya tidak hilang dari layar
+    const customList = appointments.filter((app) => (bookingDateKey(app) ?? today) === viewDate).map((app, index) => {
       // Calculate top of cell based on hours
       const hourIndex = hours.indexOf(app.startTime);
       const calculatedTop = hourIndex !== -1 ? (hourIndex * 80) + 40 : 400 + (index * 60);
@@ -179,7 +185,7 @@ export default function AppointmentsView({
     });
 
     return customList;
-  }, [appointments, treatments]);
+  }, [appointments, treatments, viewDate, today]);
 
   // Real-time conflict engine
   const conflictDetection = useMemo(() => {
@@ -223,6 +229,7 @@ export default function AppointmentsView({
 
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPastDate) return;
     if (!formData.customerName && !formData.customerId) return;
 
     // Find actual client name
@@ -255,7 +262,8 @@ export default function AppointmentsView({
       endTime: endStr,
       label: treatmentName,
       status: 'Scheduled',
-      notes: formData.notes
+      notes: formData.notes,
+      appointment_ts: appointmentTsFromSlot(formData.timeSlot, undefined, viewDate)
     };
 
     if (onAddAppointment) {
@@ -281,50 +289,59 @@ export default function AppointmentsView({
       {/* Controls Bar & Header */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-line">
         <div>
-          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Jadwal Kapster</h2>
-          <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Coordinate client treatments, manage work schedules and mitigate conflict overlaps.</p>
+          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Booking</h2>
+          <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Atur jadwal booking pelanggan per kapster dan hindari jadwal bentrok.</p>
         </div>
 
         <div className="flex flex-wrap gap-2.5 items-center justify-between md:justify-end">
           <div className="flex items-center gap-1 bg-tint-soft px-1 rounded-xl border border-line">
-            <button aria-label="Hari sebelumnya" className="w-12 h-12 shrink-0 flex items-center justify-center hover:bg-white rounded-lg transition-colors cursor-pointer text-muted">
-              <ChevronLeft className="w-3.5 h-3.5" />
+            <button
+              type="button"
+              onClick={() => setViewDate((d) => addDaysYmd(d, -1))}
+              aria-label="Hari sebelumnya"
+              data-testid="booking-prev-day"
+              className="w-12 h-12 shrink-0 flex items-center justify-center hover:bg-white rounded-lg transition-colors cursor-pointer text-muted"
+            >
+              <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="font-bold text-xs text-ink-soft px-2 font-mono">{selectedDate}</span>
-            <button aria-label="Hari berikutnya" className="w-12 h-12 shrink-0 flex items-center justify-center hover:bg-white rounded-lg transition-colors cursor-pointer text-muted">
-              <ChevronRight className="w-3.5 h-3.5" />
+            <DatePickerButton
+              value={viewDate}
+              onChange={setViewDate}
+              label={bookingDateLabel(viewDate, today)}
+              testId="booking-date"
+              className="min-h-12 px-2 font-bold text-xs text-ink-soft whitespace-nowrap rounded-lg hover:bg-white cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={() => setViewDate((d) => addDaysYmd(d, 1))}
+              aria-label="Hari berikutnya"
+              data-testid="booking-next-day"
+              className="w-12 h-12 shrink-0 flex items-center justify-center hover:bg-white rounded-lg transition-colors cursor-pointer text-muted"
+            >
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="flex gap-1 bg-tint-soft p-1 rounded-xl border border-line">
-            <button 
-              onClick={() => setViewMode('Hari')}
-              className={`min-h-12 px-4 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                viewMode === 'Hari' 
-                  ? 'bg-white shadow-premium-sm text-muted border border-line/50 font-bold' 
-                  : 'text-ink-soft hover:text-muted opacity-80'
-              }`}
+          {viewDate !== today && (
+            <button
+              type="button"
+              onClick={() => setViewDate(today)}
+              data-testid="booking-today"
+              className="min-h-12 px-4 rounded-xl border border-line bg-white text-xs font-bold text-ink-soft hover:bg-tint cursor-pointer"
             >
-              Lanes Hari
+              Hari ini
             </button>
-            <button 
-              onClick={() => setViewMode('Minggu')}
-              className={`min-h-12 px-4 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                viewMode === 'Minggu' 
-                  ? 'bg-white shadow-premium-sm text-muted border border-line/50 font-bold' 
-                  : 'text-ink-soft hover:text-muted opacity-80'
-              }`}
-            >
-              Agenda Minggu
-            </button>
-          </div>
+          )}
 
           <button 
             onClick={() => setIsDrawerOpen(true)}
-            className="min-h-12 bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
+            disabled={isPastDate}
+            title={isPastDate ? 'Tanggal sudah lewat, tidak bisa menambah booking' : undefined}
+            data-testid="booking-new"
+            className="min-h-12 disabled:opacity-40 disabled:cursor-not-allowed bg-muted text-white hover:bg-ink-soft hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
           >
             <Plus className="w-4 h-4" />
-            New Booking
+            Booking Baru
           </button>
         </div>
       </div>
@@ -544,7 +561,10 @@ export default function AppointmentsView({
             <div className="px-8 py-6 border-b border-line flex justify-between items-center bg-tint/20">
               <h3 className="text-base font-bold text-ink-soft flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-muted" />
-                Reservasi Booking Kapster
+                <span>
+                  Reservasi Booking Kapster
+                  <span className="block text-[11px] font-semibold text-muted mt-0.5" data-testid="booking-form-date">{bookingDateLabel(viewDate, today)}</span>
+                </span>
               </h3>
               <button 
                 onClick={() => setIsDrawerOpen(false)}

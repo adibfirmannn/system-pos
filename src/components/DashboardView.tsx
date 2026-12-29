@@ -914,7 +914,7 @@ export default function DashboardView({
               <div className="bg-tint border border-dashed border-line p-6 rounded-xl text-center flex flex-col items-center justify-center gap-2">
                 <Lock className="w-6 h-6 text-zinc-400" />
                 <p className="text-xs text-zinc-500 font-normal">Shift kasir saat ini ditutup.</p>
-                <p className="text-[10px] text-zinc-400">Silakan buka shift kasir di menu Terminal POS untuk melayani transaksi.</p>
+                <p className="text-[10px] text-zinc-400">Silakan buka shift kasir di menu Kasir untuk melayani transaksi.</p>
               </div>
             )}
           </div>

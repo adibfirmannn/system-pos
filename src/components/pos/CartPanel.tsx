@@ -36,7 +36,17 @@ interface CartPanelProps {
   isOnline: boolean;
   /** Di bottom sheet HP: panel setinggi isinya, yang digulir sheet-nya (bukan daftar item). */
   inSheet?: boolean;
+  /** Tip kapster (opsional), di luar total nota */
+  tipInput?: string;
+  setTipInput?: (value: string) => void;
+  tipAmount?: number;
+  tipBarberOptions?: Barber[];
+  tipBarberId?: string | null;
+  setTipBarberId?: (id: string) => void;
 }
+
+// Nominal tip yang paling sering, supaya kasir cukup sekali tap
+const TIP_PRESETS = [5000, 10000, 20000];
 
 export default function CartPanel({
   cart,
@@ -69,8 +79,17 @@ export default function CartPanel({
   setPaymentMethod,
   isOnline,
   inSheet = false,
+  tipInput = '',
+  setTipInput,
+  tipAmount = 0,
+  tipBarberOptions = [],
+  tipBarberId = null,
+  setTipBarberId,
 }: CartPanelProps) {
-  
+  // Asal nominal tip: tombol cepat atau ketik sendiri (ketik "5000" tidak boleh menyalakan tombol 5.000 lalu mengosongkan input)
+  const [tipSource, setTipSource] = React.useState<'preset' | 'custom'>('preset');
+  const isPresetTip = tipSource === 'preset' && TIP_PRESETS.includes(tipAmount);
+
   // Get dynamic loyalty tier badge classes
   const getTierGradient = (tier: string) => {
     switch (tier) {
@@ -87,6 +106,9 @@ export default function CartPanel({
   return (
     <aside className={`w-full flex-shrink-0 flex flex-col ${inSheet ? '' : 'h-full lg:h-[calc(100vh-140px)]'} bg-white border border-line rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.08)] overflow-hidden font-sans`}>
       
+      {/* Isi keranjang bergulir sebagai satu kesatuan; tombol checkout tetap di bawah.
+          (Dulu hanya daftar item yang bergulir, jadi item terjepit saat bagian tip/pembayaran memanjang.) */}
+      <div className={inSheet ? '' : 'flex-1 min-h-0 overflow-y-auto flex flex-col'} data-testid="cart-scroll">
       {/* Customer Header Selector */}
       <div className="p-4 border-b border-line bg-white space-y-3">
         {CHECKOUT_V2_ENABLED ? (
@@ -99,12 +121,13 @@ export default function CartPanel({
         ) : (
           <div className="flex justify-between items-center">
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-primary truncate">{activeCustomer.name}</h3>
+              <label htmlFor="cart-customer" className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Pelanggan</label>
+              <div>
                 <select
+                  id="cart-customer"
                   value={selectedCustomerId}
                   onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="h-12 text-xs font-bold bg-tint px-3 rounded-xl border border-line text-primary focus:outline-none focus:border-secondary cursor-pointer"
+                  className="w-full h-12 text-sm font-bold bg-tint px-3 rounded-xl border border-line text-primary focus:outline-none focus:border-secondary cursor-pointer truncate"
                 >
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -120,7 +143,7 @@ export default function CartPanel({
       </div>
 
       {/* Cart Items List */}
-      <div className={`${inSheet ? '' : 'flex-1 overflow-y-auto'} p-5 flex flex-col gap-4`}>
+      <div className={`${inSheet ? '' : 'grow'} p-5 flex flex-col gap-4`}>
         {cart.length > 0 ? (
           cart.map((item) => {
             const lineKey = cartLineKey(item);
@@ -207,6 +230,94 @@ export default function CartPanel({
             Rp {grandTotal.toLocaleString('id-ID')}
           </span>
         </div>
+
+        {/* Tip kapster: tidak masuk total nota/omset, dicatat terpisah untuk kapster */}
+        {setTipInput && cart.length > 0 && (
+          <div className="pt-3 border-t border-line space-y-2.5" data-testid="cart-tip">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-gray-600 font-bold truncate">Tip kapster</span>
+              <span className="text-[10px] text-gray-400 font-medium whitespace-nowrap">Opsional</span>
+            </div>
+            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Pilih nominal tip">
+              {TIP_PRESETS.map((amount) => {
+                const isActive = isPresetTip && tipAmount === amount;
+                return (
+                  <button
+                    key={amount}
+                    type="button"
+                    aria-pressed={isActive}
+                    data-testid={`cart-tip-preset-${amount}`}
+                    onClick={() => {
+                      setTipSource('preset');
+                      setTipInput(isActive ? '' : String(amount));
+                    }}
+                    className={`min-h-12 rounded-xl border text-[11px] font-bold font-mono cursor-pointer transition-colors ${
+                      isActive ? 'bg-secondary text-white border-secondary' : 'bg-white text-ink-soft border-line hover:bg-tint'
+                    }`}
+                  >
+                    {amount.toLocaleString('id-ID')}
+                  </button>
+                );
+              })}
+              <div className="relative">
+                <label htmlFor="cart-tip-input" className="sr-only">Nominal tip lain</label>
+                <input
+                  id="cart-tip-input"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={isPresetTip ? '' : tipInput}
+                  onChange={(e) => {
+                    setTipSource('custom');
+                    setTipInput(e.target.value);
+                  }}
+                  placeholder="Lainnya"
+                  className={`w-full h-full min-h-12 rounded-xl border px-1 text-[11px] font-bold font-mono text-center placeholder:font-sans placeholder:font-semibold placeholder:text-gray-400 focus:outline-none focus:border-muted [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+                    tipAmount > 0 && !isPresetTip ? 'bg-white border-secondary text-primary' : 'bg-white border-line text-ink-soft'
+                  }`}
+                />
+              </div>
+            </div>
+            {tipAmount > 0 && (
+              <>
+                {tipBarberOptions.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] text-gray-500 font-semibold">Untuk kapster:</span>
+                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kapster penerima tip">
+                      {tipBarberOptions.map((b) => (
+                        <button
+                          key={b.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={tipBarberId === b.id}
+                          onClick={() => setTipBarberId?.(b.id)}
+                          className={`min-h-12 px-4 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors ${
+                            tipBarberId === b.id ? 'bg-secondary text-white border-secondary' : 'bg-white text-ink-soft border-line hover:bg-tint'
+                          }`}
+                        >
+                          {b.nama}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : tipBarberOptions.length === 1 ? (
+                  <p className="text-[11px] text-gray-500 font-medium">
+                    Untuk kapster <span className="font-bold text-primary">{tipBarberOptions[0].nama}</span>
+                  </p>
+                ) : null}
+                {!tipBarberId && (
+                  <p className="text-[11px] text-[#C85C5C] font-semibold" role="alert">Pilih kapster penerima tip.</p>
+                )}
+                <div className="flex justify-between items-center gap-2 bg-white border border-line rounded-xl px-3 py-2.5 text-primary">
+                  <span className="text-sm font-extrabold truncate">Dibayar pelanggan</span>
+                  <span className="text-sm font-extrabold font-mono whitespace-nowrap" data-testid="cart-amount-due">
+                    Rp {(grandTotal + tipAmount).toLocaleString('id-ID')}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Payment Selection */}
@@ -328,8 +439,10 @@ export default function CartPanel({
         </div>
       )}
 
+      </div>
+
       {/* Checkout Execution Button */}
-      <div className="p-4 pt-3 bg-white">
+      <div className="p-4 pt-3 bg-white border-t border-line flex-shrink-0">
         <button
           onClick={handleCheckout}
           disabled={isCheckoutDisabled}

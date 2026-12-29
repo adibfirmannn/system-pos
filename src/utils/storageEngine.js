@@ -624,7 +624,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     mutationData.correlationId = correlationId;
 
     const CRITICAL_MUTATION_TYPES = ['CREATE_TRANSACTION', 'CREATE_CASH_SHIFT'];
-    const NON_CRITICAL_BUSINESS_MUTATION_TYPES = ['UPDATE_TRANSACTION', 'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT', 'UPDATE_APPOINTMENT', 'CREATE_STOCK_MOVEMENT', 'CREATE_CATEGORY', 'UPDATE_CATEGORY'];
+    const NON_CRITICAL_BUSINESS_MUTATION_TYPES = ['UPDATE_TRANSACTION', 'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT', 'UPDATE_APPOINTMENT', 'CREATE_STOCK_MOVEMENT', 'CREATE_CASH_MOVEMENT', 'CREATE_CATEGORY', 'UPDATE_CATEGORY'];
     const DROPPABLE_TELEMETRY_OR_METRIC_MUTATION_TYPES = ['ADD_CUSTOMER_VISIT', 'UPDATE_CUSTOMER'];
 
     const isCritical = CRITICAL_MUTATION_TYPES.includes(mutationData.type);
@@ -679,7 +679,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     // 0b. UUID Validation Gate — entity creation mutations MUST have a valid UUID payload.id.
     const CREATE_MUTATION_TYPES = [
       'CREATE_CUSTOMER', 'CREATE_SERVICE', 'CREATE_APPOINTMENT',
-      'CREATE_TRANSACTION', 'CREATE_TRANSACTION_ITEM', 'CREATE_CASH_SHIFT', 'CREATE_STOCK_MOVEMENT', 'CREATE_CATEGORY'
+      'CREATE_TRANSACTION', 'CREATE_TRANSACTION_ITEM', 'CREATE_CASH_SHIFT', 'CREATE_STOCK_MOVEMENT', 'CREATE_CASH_MOVEMENT', 'CREATE_CATEGORY'
     ];
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (CREATE_MUTATION_TYPES.includes(mutationData.type) && mutationData.payload?.id) {
@@ -737,6 +737,17 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     } : mutationData.type === 'CREATE_CASH_SHIFT' ? {
       operator_name: mutationData.payload?.operator_name || '',
       starting_cash: Number(mutationData.payload?.starting_cash) || 0
+    } : mutationData.type === 'CREATE_CASH_MOVEMENT' ? {
+      // Dibaca selector ringkasan shift (kas seharusnya) dan daftar tip/kas keluar saat offline
+      shift_id: mutationData.payload?.shift_id || null,
+      tipe: mutationData.payload?.tipe || null,
+      amount: Number(mutationData.payload?.amount) || 0,
+      metode: mutationData.payload?.metode || 'Tunai',
+      barber_id: mutationData.payload?.barber_id || null,
+      keterangan: mutationData.payload?.keterangan || null,
+      transaction_id: mutationData.payload?.transaction_id || null,
+      operator_name: mutationData.payload?.operator_name || null,
+      created_at: mutationData.payload?.created_at || null
     } : mutationData.type === 'CLOSE_CASH_SHIFT' ? {
       actual_cash: Number(mutationData.payload?.actual_cash) || 0,
       expected_cash: Number(mutationData.payload?.expected_cash) || 0

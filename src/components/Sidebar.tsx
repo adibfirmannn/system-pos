@@ -2,7 +2,6 @@ import {
   BarChart2, 
   ShoppingBag, 
   Users, 
-  Bookmark, 
   Calendar, 
   Settings, 
   Plus, 
@@ -11,7 +10,9 @@ import {
   LayoutDashboard,
   ChevronRight,
   Armchair,
-  History
+  History,
+  Scissors,
+  UserCog
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -38,18 +39,30 @@ export default function Sidebar({
   mobile = false,
   currentUser
 }: SidebarProps) {
-  // Navigation tabs - filtered based on RBAC rules!
-  const navItems = [
-    ...(userRole === 'Owner/Manager' ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
-    ...(userRole !== 'Kapster' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
-    ...(userRole !== 'Kapster' ? [{ id: 'queue', label: 'Antrean Walk-in', icon: Armchair }] : []),
-    { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
-    { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
-    ...(userRole !== 'Kapster' ? [{ id: 'history', label: 'Riwayat', icon: History }] : []),
-    { id: 'appointments', label: 'Matriks Janji Temu', icon: Calendar },
-    ...(userRole === 'Owner/Manager' ? [{ id: 'users', label: 'Manajemen Pengguna', icon: Users }] : []),
-    { id: 'settings', label: 'Pengaturan & Sinkronisasi', icon: Settings },
-  ];
+  // Menu dikelompokkan per pekerjaan; item disaring per role (penegakan izin tetap di RLS).
+  const isOwner = userRole === 'Owner/Manager';
+  const canSell = userRole !== 'Kapster';
+  const navGroups: Array<{ label: string; items: Array<{ id: string; label: string; icon: typeof ShoppingBag }> }> = [
+    { label: 'Ringkasan', items: isOwner ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : [] },
+    {
+      label: 'Operasional',
+      items: [
+        ...(canSell ? [{ id: 'pos', label: 'Kasir', icon: ShoppingBag }] : []),
+        ...(canSell ? [{ id: 'queue', label: 'Antrean Walk-in', icon: Armchair }] : []),
+        { id: 'appointments', label: 'Booking', icon: Calendar },
+        ...(canSell ? [{ id: 'history', label: 'Riwayat Transaksi', icon: History }] : []),
+      ],
+    },
+    {
+      label: 'Data',
+      items: [
+        { id: 'catalog', label: 'Layanan & Produk', icon: Scissors },
+        { id: 'customers', label: 'Pelanggan', icon: Users },
+        ...(isOwner ? [{ id: 'users', label: 'Pengguna & Akses', icon: UserCog }] : []),
+      ],
+    },
+    { label: 'Sistem', items: [{ id: 'settings', label: 'Pengaturan', icon: Settings }] },
+  ].filter((group) => group.items.length > 0);
 
   // Role display label mapping
   const roleLabel = userRole === 'Owner/Manager' 
@@ -99,12 +112,12 @@ export default function Sidebar({
         {userRole !== 'Kapster' ? (
           <button 
             onClick={() => onTabChange('pos')}
-            aria-label="Pemesanan POS Cepat"
-            title="Pemesanan POS Cepat"
+            aria-label="Transaksi Baru"
+            title="Transaksi Baru"
             className={`w-full min-h-12 bg-secondary text-white hover:bg-primary transition-all duration-200 rounded-full py-2.5 ${pick('px-0', 'px-4')} flex justify-center items-center gap-2 font-bold cursor-pointer text-xs shadow-[0_4px_14px_rgba(0,0,0,0.30)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.40)] hover:-translate-y-0.5 active:translate-y-0 uppercase tracking-wider whitespace-nowrap`}
           >
             <Plus className={`${pick('w-4 h-4', 'w-3.5 h-3.5')} flex-shrink-0`} />
-            {full && <span>Pemesanan POS Cepat</span>}
+            {full && <span>Transaksi Baru</span>}
           </button>
         ) : (
           <div className="w-full min-h-12 bg-gray-50 text-gray-400 border border-gray-200 rounded-full py-2.5 px-4 flex justify-center items-center gap-2 font-semibold text-xs select-none opacity-70 cursor-not-allowed whitespace-nowrap">
@@ -116,7 +129,15 @@ export default function Sidebar({
 
       {/* ── NAVIGATION ── */}
       <nav className={`flex-1 flex flex-col gap-0.5 overflow-y-auto overflow-x-hidden ${pick('px-2.5', 'px-3')} py-2`}>
-        {navItems.map((item) => {
+        {navGroups.map((group, groupIndex) => (
+          <div key={group.label} className={groupIndex > 0 ? 'mt-3' : ''} role="group" aria-label={group.label}>
+            {full ? (
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400 whitespace-nowrap">{group.label}</p>
+            ) : (
+              groupIndex > 0 && <div className="mx-2 mb-3 border-t border-line" aria-hidden="true" />
+            )}
+            <div className="flex flex-col gap-0.5">
+        {group.items.map((item) => {
           const IconComponent = item.icon;
           const isActive = currentTab === item.id;
 
@@ -148,6 +169,9 @@ export default function Sidebar({
             </button>
           );
         })}
+            </div>
+          </div>
+        ))}
       </nav>
 
       {/* ── FOOTER / USER SECTION ── */}
@@ -175,12 +199,12 @@ export default function Sidebar({
         {/* Logout */}
         <button 
           onClick={onLogout}
-          aria-label="Sistem Keluar"
-          title="Sistem Keluar"
+          aria-label="Keluar"
+          title="Keluar"
           className={`w-full min-h-12 rounded-xl text-[11px] font-semibold tracking-wide text-gray-500 flex items-center ${pick('justify-center', 'justify-start')} gap-2 hover:text-primary hover:bg-tint-soft px-1.5 cursor-pointer transition-colors group whitespace-nowrap`}
         >
           <LogOut className={`${pick('w-4 h-4', 'w-3.5 h-3.5')} group-hover:text-secondary transition-colors`} />
-          {full && <span>Sistem Keluar</span>}
+          {full && <span>Keluar</span>}
         </button>
       </div>
     </aside>

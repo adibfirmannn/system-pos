@@ -101,7 +101,9 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
   const [stockNote, setStockNote] = useState('');
   const [stockSaving, setStockSaving] = useState(false);
   const [stockError, setStockError] = useState<string | null>(null);
-  const canManageStock = userRole === 'Owner/Manager';
+  // Tambah/edit/nonaktifkan layanan, kategori, dan stok hanya Owner (RLS juga hanya mengizinkan Owner).
+  // Kasir tetap bisa melihat harga, stok, dan riwayat stok.
+  const canManageCatalog = userRole === 'Owner/Manager';
 
   // Kategori jasa dari tabel service_categories. Belum pernah dimuat (offline pertama kali)
   // -> pakai kategori yang ada di layanan.
@@ -272,13 +274,13 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
       {/* Header Panel */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-line">
         <div>
-          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Service Catalog</h2>
-          <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Manage treatment details, categories, durations, and price policies.</p>
+          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Layanan &amp; Produk</h2>
+          <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Daftar layanan dan produk: harga, durasi, kategori, dan stok.</p>
         </div>
 
-        {userRole !== 'Kapster' ? (
+        {canManageCatalog ? (
           <div className="flex flex-wrap gap-2">
-          {canManageStock && section === 'Jasa' && (
+          {canManageCatalog && section === 'Jasa' && (
             <button
               onClick={() => setIsCategoryDialogOpen(true)}
               data-testid="open-category-dialog"
@@ -298,8 +300,8 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
           </button>
           </div>
         ) : (
-          <div className="text-[10px] bg-zinc-100 text-zinc-400 border border-zinc-200 px-3 py-2 rounded-xl font-bold opacity-60 self-end">
-            Catalog locked (Kapster Mode)
+          <div className="text-[11px] bg-tint text-ink-soft border border-line px-3 py-2 rounded-xl font-semibold self-end" data-testid="catalog-readonly-note">
+            Hanya Owner yang bisa mengubah katalog
           </div>
         )}
       </div>
@@ -382,7 +384,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
                   {treatment.kategori}
                 </span>
 
-                {userRole !== 'Kapster' && (
+                {canManageCatalog && (
                   <div className="flex gap-1">
                     <button 
                       onClick={() => handleOpenEdit(treatment)}
@@ -436,7 +438,7 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
 
             {treatment.jenis === 'Produk' && userRole !== 'Kapster' && (
               <div className="flex gap-2 mt-4">
-                {canManageStock && (<>
+                {canManageCatalog && (<>
                 <button
                   type="button"
                   onClick={() => openStockDialog(treatment, 'Restock')}
@@ -458,11 +460,11 @@ export default function ServiceCatalogView({ treatments, onAddTreatment, onUpdat
                   type="button"
                   onClick={() => onOpenStockHistory(treatment.id)}
                   aria-label={`Riwayat stok ${treatment.nama_layanan}`}
-                  className={`min-h-12 rounded-xl border border-line text-ink-soft text-xs font-bold hover:bg-tint transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${canManageStock ? 'w-12' : 'flex-1 px-4'}`}
+                  className={`min-h-12 rounded-xl border border-line text-ink-soft text-xs font-bold hover:bg-tint transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${canManageCatalog ? 'w-12' : 'flex-1 px-4'}`}
                   data-testid="stock-history-button"
                 >
                   <History className="w-4 h-4" />
-                  {!canManageStock && 'Riwayat stok'}
+                  {!canManageCatalog && 'Riwayat stok'}
                 </button>
               </div>
             )}

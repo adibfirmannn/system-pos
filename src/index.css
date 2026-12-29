@@ -188,3 +188,29 @@
     display: none !important;
   }
 }
+
+/* Kalender rentang tanggal (react-day-picker) — warna ikut token, sel 48px untuk layar sentuh */
+.date-range-calendar .rdp-root {
+  --rdp-accent-color: var(--color-secondary);
+  --rdp-accent-background-color: var(--color-tint);
+  --rdp-today-color: var(--color-ink);
+  --rdp-day-height: 48px;
+  --rdp-day-width: 48px;
+  --rdp-day_button-height: 46px;
+  --rdp-day_button-width: 46px;
+  --rdp-nav_button-height: 3rem;
+  --rdp-nav_button-width: 3rem;
+  --rdp-nav-height: 3rem;
+  font-size: 0.8125rem;
+  color: var(--color-ink-soft);
+}
+.date-range-calendar .rdp-caption_label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.date-range-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

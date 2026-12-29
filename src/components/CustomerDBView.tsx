@@ -217,7 +217,7 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
       {/* Utility Toolbar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-line">
         <div>
-          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Customer Database &amp; Loyalty</h2>
+          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Pelanggan &amp; Loyalti</h2>
           <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Manage client relationships, track visits, and monitor membership rewards.</p>
         </div>
         <div className="flex gap-3 w-full sm:w-auto justify-end">

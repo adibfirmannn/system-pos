@@ -41,6 +41,7 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | 08 | `feat/produk-kategori` | Produk ritel dan stok barang (G-04): bagian Layanan/Produk di katalog, stok berkurang otomatis saat nota selesai dan kembali saat void, tambah stok/koreksi oleh Owner, peringatan stok menipis; dialog konfirmasi hapus layanan; kelola kategori layanan oleh Owner; menu Riwayat (tab Transaksi dengan kartu ringkasan, tab Stok) | [08-produk-kategori-dan-riwayat.md](docs/changes/08-produk-kategori-dan-riwayat.md) |
 | 09 | `fix/sinkron-shift-offline` | Sinkron offline: buka dan tutup shift masuk database sekali dengan urutan benar (juga lewat service worker), penolakan server masuk karantina, tambah/edit/hapus pelanggan offline tidak lagi ditolak, pelanggan yang dihapus tidak muncul lagi | [09-sinkron-shift-dan-pelanggan-offline.md](docs/changes/09-sinkron-shift-dan-pelanggan-offline.md) |
 | 10 | `feat/struk-whatsapp` | Kirim struk lewat WhatsApp (tautan `wa.me`) dari modal struk dan cetak ulang Riwayat; nomor HP pelanggan tersimpan di nota | [10-struk-whatsapp.md](docs/changes/10-struk-whatsapp.md) |
+| 11 | `feat/tip-kas-keluar` | Tip kapster langsung saat checkout (ikut cara bayar, tampil di struk) dan kas keluar per shift, terpisah dari omset; kas seharusnya saat tutup shift ikut menghitungnya, termasuk saat offline | [11-tip-dan-kas-keluar.md](docs/changes/11-tip-dan-kas-keluar.md) |
 
 ## Perintah
 
