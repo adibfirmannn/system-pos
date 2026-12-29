@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wallet, WifiOff, Search } from 'lucide-react';
+import { Wallet, WifiOff, Search, Download } from 'lucide-react';
 import type { Barber } from '../types';
 import { MAX_RANGE_DAYS, jakartaDateKey, normalizeRange, rangeBounds, rangeDays, receiptNumber } from '../utils/transactionHistory';
-import { CashMovement, CashMovementQueueItem, CashMovementType, mergeRangeCashMovements, summarizeCashMovements } from '../utils/cashMovements';
+import { CashMovement, CashMovementQueueItem, CashMovementType, buildCashMovementCsv, mergeRangeCashMovements, summarizeCashMovements } from '../utils/cashMovements';
+import { csvFileName, downloadCsv } from '../utils/csvExport';
 import DateRangeInput from './DateRangeInput';
 
 const ROW_LIMIT = 1000;
@@ -24,6 +25,8 @@ interface CashMovementHistoryViewProps {
   isOnline: boolean;
   /** Antrean offline (metadata CREATE_CASH_MOVEMENT), supaya catatan yang belum terkirim ikut tampil. */
   offlineQueue: CashMovementQueueItem[];
+  /** Owner: tampilkan tombol Unduh CSV. */
+  canExport?: boolean;
 }
 
 const rupiah = (n: number) => `Rp ${Math.round(n).toLocaleString('id-ID')}`;
@@ -37,7 +40,7 @@ function formatDateTime(iso: string): string {
 }
 
 /** Riwayat tip kapster dan kas keluar semua shift per rentang tanggal (tabel cash_movements). Hanya baca. */
-export default function CashMovementHistoryView({ barbers, isOnline, offlineQueue }: CashMovementHistoryViewProps) {
+export default function CashMovementHistoryView({ barbers, isOnline, offlineQueue, canExport = false }: CashMovementHistoryViewProps) {
   const today = jakartaDateKey(new Date());
   const [range, setRange] = useState({ from: today, to: today });
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
@@ -97,6 +100,8 @@ export default function CashMovementHistoryView({ barbers, isOnline, offlineQueu
   const hasListFilter = Boolean(term) || barberId !== 'all' || typeFilter !== 'all';
   const countLabel = `${hasListFilter ? `${rows.length} dari ` : ''}${allRows.length} catatan`;
   const rangeLabel = range.from === range.to ? formatDateKey(range.from) : `${formatDateKey(range.from)} – ${formatDateKey(range.to)}`;
+  // CSV mengikuti daftar yang tampil (semua filter aktif).
+  const handleDownload = () => downloadCsv(csvFileName('tip-kas-keluar', range.from, range.to), buildCashMovementCsv(rows, barberName));
   const tipBarbers = useMemo(() => [...barbers].sort((a, b) => a.nama.localeCompare(b.nama, 'id')), [barbers]);
 
   // Struktur dan kelas sama dengan TransactionHistoryView/StockHistoryView supaya tab Riwayat tampak identik.
@@ -110,6 +115,17 @@ export default function CashMovementHistoryView({ barbers, isOnline, offlineQueu
             <h3 className="text-sm font-bold text-primary truncate">Riwayat Tip & Kas Keluar</h3>
             <p className="text-[11px] text-zinc-500" data-testid="cash-history-count">{countLabel} · {rangeLabel}</p>
           </div>
+          {canExport && (
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={rows.length === 0}
+              data-testid="cash-download-csv"
+              className="min-h-12 px-4 rounded-full border border-line bg-white text-xs font-bold text-primary flex items-center gap-2 hover:bg-tint disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Unduh CSV
+            </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-auto [contain:inline-size]">

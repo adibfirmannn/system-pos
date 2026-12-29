@@ -1,4 +1,6 @@
 import { CartItem, Treatment } from '../types';
+import { PAYMENT_METHOD_LABEL } from '../config/shopProfile';
+import { buildCsv, csvDateTime } from './csvExport';
 
 /** Status nota di layar riwayat. Pending = masih di antrean offline (belum terkirim). */
 export type HistoryStatus = 'Done' | 'Voided' | 'Pending';
@@ -235,4 +237,31 @@ export function historyToCart(entry: HistoryEntry, treatments: Treatment[] = [])
       : { id: it.serviceId, nama_layanan: it.name, kategori: '-', harga_jual: it.price };
     return { treatment, quantity: it.quantity, barberId: it.barberId };
   });
+}
+
+const STATUS_CSV_LABEL: Record<HistoryStatus, string> = {
+  Done: 'Selesai',
+  Voided: 'Dibatalkan',
+  Pending: 'Belum terkirim',
+};
+
+/**
+ * CSV riwayat nota (satu baris per nota) untuk tutup buku Owner.
+ * barberName dipakai untuk kolom layanan: "Potong Rambut x2 (Andi)".
+ */
+export function buildTransactionCsv(entries: HistoryEntry[], barberName: (id: string | null) => string): string {
+  const header = ['Waktu', 'No. Nota', 'Pelanggan', 'Layanan (Kapster)', 'Metode', 'Subtotal (Rp)', 'Diskon (Rp)', 'Total (Rp)', 'Status', 'Kasir', 'Alasan Batal'];
+  return buildCsv(header, entries.map((e) => [
+    csvDateTime(e.createdAt),
+    receiptNumber(e.id),
+    e.customerName,
+    e.items.map((it) => `${it.name}${it.quantity > 1 ? ` x${it.quantity}` : ''}${it.barberId ? ` (${barberName(it.barberId)})` : ''}`).join(', '),
+    PAYMENT_METHOD_LABEL[e.paymentMethod] || e.paymentMethod,
+    Math.round(historySubtotal(e)),
+    Math.round(e.discountAmount),
+    Math.round(e.total),
+    STATUS_CSV_LABEL[e.status],
+    e.operatorName || '',
+    e.status === 'Voided' ? e.voidReason || '' : '',
+  ]));
 }

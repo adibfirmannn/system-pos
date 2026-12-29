@@ -1,5 +1,7 @@
 // Helper murni laporan komisi kapster (G-03): rentang tanggal Asia/Jakarta dan CSV.
 
+import { buildCsv } from './csvExport';
+
 export type CommissionPeriod = 'today' | 'last7' | 'thisMonth' | 'custom';
 
 export interface BarberCommissionRow {
@@ -65,21 +67,15 @@ export function summarizeCommission(rows: BarberCommissionRow[]) {
   );
 }
 
-const csvCell = (v: string | number) => {
-  const s = String(v);
-  return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
 export function buildCommissionCsv(rows: BarberCommissionRow[], fromYmd: string, toYmd: string): string {
   const header = ['Periode', 'Kapster', 'Tarif Saat Ini (%)', 'Jumlah Layanan', 'Omzet Layanan (Rp)', 'Komisi (Rp)'];
   const periode = fromYmd === toYmd ? fromYmd : `${fromYmd} s.d. ${toYmd}`;
-  const lines = rows.map((r) => [
+  return buildCsv(header, rows.map((r) => [
     periode,
     r.barber_name,
     r.commission_rate ?? '',
     Number(r.service_count),
     Math.round(Number(r.gross_sales)),
     Math.round(Number(r.commission_total)),
-  ].map(csvCell).join(','));
-  return [header.join(','), ...lines].join('\n');
+  ]));
 }

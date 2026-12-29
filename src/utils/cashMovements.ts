@@ -2,7 +2,8 @@
 // Data online (tabel cash_movements) digabung dengan antrean offline (metadata
 // CREATE_CASH_MOVEMENT), sama seperti selector dashboard lain.
 
-import { isInRange } from './transactionHistory';
+import { isInRange, receiptNumber } from './transactionHistory';
+import { buildCsv, csvDateTime } from './csvExport';
 
 export type CashMovementType = 'Tip' | 'Kas Keluar';
 export type CashMovementMethod = 'Tunai' | 'QRIS' | 'Transfer';
@@ -170,4 +171,23 @@ export function validateCashMovementInput(input: {
   if (input.tipe === 'Tip' && !input.barber_id) return 'Pilih kapster penerima tip.';
   if (input.tipe === 'Kas Keluar' && !String(input.keterangan || '').trim()) return 'Isi keterangan kas keluar.';
   return null;
+}
+
+/** CSV riwayat tip & kas keluar. Kas keluar ditulis negatif supaya kolom Jumlah bisa langsung dijumlah. */
+export function buildCashMovementCsv(movements: CashMovement[], barberName: (id: string | null) => string): string {
+  const header = ['Waktu', 'Jenis', 'Kapster', 'Metode', 'Keterangan', 'Kasir', 'No. Nota', 'Jumlah (Rp)', 'Status'];
+  return buildCsv(header, movements.map((m) => {
+    const amount = Math.round(Number(m.amount) || 0);
+    return [
+      csvDateTime(m.created_at),
+      m.tipe,
+      m.tipe === 'Tip' ? barberName(m.barber_id) : '',
+      m.metode,
+      m.keterangan || '',
+      m.operator_name || '',
+      m.transaction_id ? receiptNumber(m.transaction_id) : '',
+      m.tipe === 'Tip' ? amount : -amount,
+      m.isPending ? 'Belum terkirim' : 'Terkirim',
+    ];
+  }));
 }

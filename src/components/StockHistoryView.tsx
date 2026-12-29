@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { History, WifiOff, Search } from 'lucide-react';
+import { History, WifiOff, Search, Download } from 'lucide-react';
 import type { Treatment } from '../types';
 import { MAX_RANGE_DAYS, jakartaDateKey, normalizeRange, rangeBounds, rangeDays, receiptNumber } from '../utils/transactionHistory';
 import DateRangeInput from './DateRangeInput';
-import { STOCK_REASON_LABEL, StockMovementRow, StockReason, formatStockChange, summarizeStockMovements } from '../utils/stockHistory';
+import { STOCK_REASON_LABEL, StockMovementRow, StockReason, buildStockCsv, formatStockChange, summarizeStockMovements } from '../utils/stockHistory';
+import { csvFileName, downloadCsv } from '../utils/csvExport';
 
 const ROW_LIMIT = 500;
 
@@ -30,6 +31,8 @@ interface StockHistoryViewProps {
   isOnline: boolean;
   /** Produk yang dipilih saat halaman dibuka dari kartu produk (null = semua produk). */
   initialProductId: string | null;
+  /** Owner: tampilkan tombol Unduh CSV. */
+  canExport?: boolean;
 }
 
 function formatDateKey(key: string): string {
@@ -41,7 +44,7 @@ function formatDateTime(iso: string): string {
 }
 
 /** Halaman riwayat keluar-masuk stok semua produk (tabel stock_movements). */
-export default function StockHistoryView({ treatments, isOnline, initialProductId }: StockHistoryViewProps) {
+export default function StockHistoryView({ treatments, isOnline, initialProductId, canExport = false }: StockHistoryViewProps) {
   const today = jakartaDateKey(new Date());
   const products = useMemo(
     () => treatments.filter((t) => t.jenis === 'Produk').sort((a, b) => a.nama_layanan.localeCompare(b.nama_layanan, 'id')),
@@ -103,6 +106,8 @@ export default function StockHistoryView({ treatments, isOnline, initialProductI
   const hasListFilter = Boolean(term) || productId !== 'all' || reason !== 'all';
   const countLabel = `${term ? `${rows.length} dari ` : ''}${allRows.length} catatan`;
   const rangeLabel = range.from === range.to ? formatDateKey(range.from) : `${formatDateKey(range.from)} – ${formatDateKey(range.to)}`;
+  // CSV mengikuti daftar yang tampil (produk, jenis, dan pencarian yang aktif).
+  const handleDownload = () => downloadCsv(csvFileName('riwayat-stok', range.from, range.to), buildStockCsv(rows, productName));
 
   // Struktur dan kelas sama dengan TransactionHistoryView supaya kedua tab Riwayat tampak identik.
   return (
@@ -115,6 +120,17 @@ export default function StockHistoryView({ treatments, isOnline, initialProductI
             <h3 className="text-sm font-bold text-primary truncate">Riwayat Stok</h3>
             <p className="text-[11px] text-zinc-500" data-testid="stock-history-count">{countLabel} · {rangeLabel}</p>
           </div>
+          {canExport && (
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={rows.length === 0}
+              data-testid="stock-download-csv"
+              className="min-h-12 px-4 rounded-full border border-line bg-white text-xs font-bold text-primary flex items-center gap-2 hover:bg-tint disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Unduh CSV
+            </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-auto [contain:inline-size]">

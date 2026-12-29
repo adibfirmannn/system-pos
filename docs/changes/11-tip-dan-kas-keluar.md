@@ -88,5 +88,5 @@ Tab ketiga di halaman Riwayat (`CashMovementHistoryView`), bisa dibuka Kasir dan
 
 - Cetak ulang dari Riwayat belum menampilkan tip nota.
 - Salah catat belum bisa dibatalkan di aplikasi.
-- Laporan tip per kapster per periode untuk Owner sudah bisa dilihat di Riwayat (tab Tip & Kas Keluar); rekap dalam bentuk ekspor/cetak (G-12) belum ada.
+- Laporan tip per kapster per periode untuk Owner sudah bisa dilihat di Riwayat (tab Tip & Kas Keluar) dan diunduh sebagai CSV (doc 12); cetak rekap belum ada.
 - Pembayaran tip ke kapster terjadi di luar aplikasi.

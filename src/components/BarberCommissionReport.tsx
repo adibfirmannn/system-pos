@@ -9,6 +9,7 @@ import {
   buildCommissionCsv,
 } from '../utils/commissionReport';
 import DateRangeInput from './DateRangeInput';
+import { csvFileName, downloadCsv } from '../utils/csvExport';
 
 interface BarberCommissionReportProps {
   isOnline: boolean;
@@ -36,15 +37,8 @@ export default function BarberCommissionReport({ isOnline }: BarberCommissionRep
   const { data: rows = [], isLoading, error } = useBarberCommissionReport(range.start, range.end, isOnline);
   const totals = summarizeCommission(rows);
 
-  const downloadCsv = () => {
-    const csv = buildCommissionCsv(rows, range.fromYmd, range.toYmd);
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `komisi-kapster_${range.fromYmd}_${range.toYmd}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleDownload = () => {
+    downloadCsv(csvFileName('komisi-kapster', range.fromYmd, range.toYmd), buildCommissionCsv(rows, range.fromYmd, range.toYmd));
   };
 
   return (
@@ -63,7 +57,7 @@ export default function BarberCommissionReport({ isOnline }: BarberCommissionRep
         </div>
         <button
           type="button"
-          onClick={downloadCsv}
+          onClick={handleDownload}
           disabled={rows.length === 0}
           className="h-12 px-4 rounded-xl border border-line text-xs font-bold text-primary flex items-center gap-2 hover:bg-tint disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
