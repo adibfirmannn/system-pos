@@ -62,3 +62,12 @@ export const canManageCustomers = (user: SystemUser | null | undefined): boolean
 export const canManageShifts = (user: SystemUser | null | undefined): boolean => {
   return user?.role === 'Owner/Manager' || user?.role === 'Kasir/Front Desk';
 };
+
+/**
+ * Laporan bisnis Owner (G-12): rekap shift lama dan unduh CSV di Riwayat.
+ * Catatan: RLS cash_shifts tetap mengizinkan Kasir membaca shift (dibutuhkan untuk shift aktif);
+ * ini hanya membatasi tampilan, bukan data.
+ */
+export const canViewBusinessReports = (user: SystemUser | null | undefined): boolean => {
+  return user?.role === 'Owner/Manager';
+};

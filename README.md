@@ -25,6 +25,7 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | [docs/belum-selesai.md](docs/belum-selesai.md) | Fitur dan masalah teknis yang belum selesai |
 | [docs/acuan/](docs/acuan/) | Alur bisnis, daftar fungsi, gap analysis (G-01..G-13), rekomendasi |
 | [docs/database/schema.dbml](docs/database/schema.dbml) | Skema database terbaru |
+| [docs/database/perubahan-skema.md](docs/database/perubahan-skema.md) | Ringkasan perubahan skema per perubahan (migration, tabel, kolom, trigger) |
 | [CLAUDE.md](CLAUDE.md) | Panduan teknis repo: aturan state offline, konvensi, gotcha Supabase |
 
 ### Riwayat perubahan per commit
@@ -42,6 +43,7 @@ Setup database Supabase, akun terminal, dan Edge Function ada di [docs/cara-menj
 | 09 | `fix/sinkron-shift-offline` | Sinkron offline: buka dan tutup shift masuk database sekali dengan urutan benar (juga lewat service worker), penolakan server masuk karantina, tambah/edit/hapus pelanggan offline tidak lagi ditolak, pelanggan yang dihapus tidak muncul lagi | [09-sinkron-shift-dan-pelanggan-offline.md](docs/changes/09-sinkron-shift-dan-pelanggan-offline.md) |
 | 10 | `feat/struk-whatsapp` | Kirim struk lewat WhatsApp (tautan `wa.me`) dari modal struk dan cetak ulang Riwayat; nomor HP pelanggan tersimpan di nota | [10-struk-whatsapp.md](docs/changes/10-struk-whatsapp.md) |
 | 11 | `feat/tip-kas-keluar` | Tip kapster langsung saat checkout (ikut cara bayar, tampil di struk) dan kas keluar per shift, terpisah dari omset; kas seharusnya saat tutup shift ikut menghitungnya, termasuk saat offline | [11-tip-dan-kas-keluar.md](docs/changes/11-tip-dan-kas-keluar.md) |
+| 12 | `feat/laporan-shift-csv` | Rekap shift lama untuk Owner (penjualan, tip, kas keluar, selisih kas per shift) dan tombol Unduh CSV di Riwayat Transaksi, Stok, Tip & Kas Keluar, dan Shift | [12-unduh-laporan-dan-rekap-shift.md](docs/changes/12-unduh-laporan-dan-rekap-shift.md) |
 
 ## Perintah
 

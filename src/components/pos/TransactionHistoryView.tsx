@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Search, History, ChevronLeft, Printer, WifiOff, ShoppingBag } from 'lucide-react';
+import { Search, History, ChevronLeft, Printer, WifiOff, ShoppingBag, Download } from 'lucide-react';
 import { Barber, Treatment } from '../../types';
 import { PAYMENT_METHOD_LABEL } from '../../config/shopProfile';
 import { useTransactionHistory } from '../../hooks/useTransactionHistory';
 import VoidWithPinForm from './VoidWithPinForm';
 import DateRangeInput from '../DateRangeInput';
+import { csvFileName, downloadCsv } from '../../utils/csvExport';
 import {
   HistoryEntry,
   HistoryFilter,
@@ -12,6 +13,7 @@ import {
   MAX_RANGE_DAYS,
   PaymentFilter,
   StatusFilter,
+  buildTransactionCsv,
   filterByMethodStatus,
   filterHistory,
   historySubtotal,
@@ -56,6 +58,8 @@ interface TransactionHistoryViewProps {
   treatments: Treatment[];
   barbers: Barber[];
   onReprint: (entry: HistoryEntry) => void;
+  /** Owner: tampilkan tombol Unduh CSV. */
+  canExport?: boolean;
 }
 
 const STATUS_LABEL: Record<HistoryStatus, string> = {
@@ -104,6 +108,7 @@ export default function TransactionHistoryView({
   treatments,
   barbers,
   onReprint,
+  canExport = false,
 }: TransactionHistoryViewProps) {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -153,6 +158,8 @@ export default function TransactionHistoryView({
   };
 
   const barberName = (id: string | null) => (id ? barbers.find((b) => b.id === id)?.nama ?? '-' : '-');
+  // CSV mengikuti daftar yang tampil (pencarian, metode, dan status yang aktif).
+  const handleDownload = () => downloadCsv(csvFileName('riwayat-transaksi', range.from, range.to), buildTransactionCsv(visible, barberName));
 
   return (
     <div className="flex-1 min-w-0 h-full font-sans" data-testid="history-view">
@@ -182,6 +189,17 @@ export default function TransactionHistoryView({
               </p>
             )}
           </div>
+          {canExport && !selected && (
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={visible.length === 0}
+              data-testid="history-download-csv"
+              className="min-h-12 px-4 rounded-full border border-line bg-white text-xs font-bold text-primary flex items-center gap-2 hover:bg-tint disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Download className="w-4 h-4" /><span><span className="hidden sm:inline">Unduh </span>CSV</span>
+            </button>
+          )}
           <button
             onClick={close}
             data-testid="history-back-to-pos"

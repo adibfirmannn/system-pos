@@ -1,3 +1,6 @@
+import { buildCsv, csvDateTime } from './csvExport';
+import { receiptNumber } from './transactionHistory';
+
 export type StockReason = 'Sale' | 'Void' | 'Restock' | 'Adjustment';
 
 export interface StockMovementRow {
@@ -27,4 +30,17 @@ export function summarizeStockMovements(rows: StockMovementRow[]): { masuk: numb
     (acc, r) => (r.change > 0 ? { ...acc, masuk: acc.masuk + r.change } : { ...acc, keluar: acc.keluar - r.change }),
     { masuk: 0, keluar: 0 },
   );
+}
+
+/** CSV riwayat stok: satu baris per pergerakan, perubahan bertanda (+ masuk, - keluar) supaya bisa dijumlah. */
+export function buildStockCsv(rows: (StockMovementRow & { service_id: string })[], productName: (id: string) => string): string {
+  const header = ['Waktu', 'Produk', 'Jenis', 'Perubahan', 'Keterangan', 'No. Nota'];
+  return buildCsv(header, rows.map((r) => [
+    csvDateTime(r.created_at),
+    productName(r.service_id),
+    STOCK_REASON_LABEL[r.reason] ?? r.reason,
+    r.change,
+    r.note || '',
+    r.transaction_id ? receiptNumber(r.transaction_id) : '',
+  ]));
 }

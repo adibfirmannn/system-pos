@@ -46,6 +46,7 @@ import { useWalkinQueue } from './hooks/useWalkinQueue';
 import { useCashMovements } from './hooks/useCashMovements';
 import { appointmentTsFromSlot } from './utils/walkinQueue';
 import { mergeCustomerCache } from './utils/customerCache';
+import { canViewBusinessReports } from './utils/accessControl';
 import OwnerPinSettings from './components/OwnerPinSettings';
 import {
   selectRevenue,
@@ -1819,6 +1820,7 @@ export default function App() {
                 isOnline={isOnline}
                 activeShift={activeShift}
                 offlineQueue={offlineQueue}
+                canViewReports={canViewBusinessReports(currentUser)}
                 onBackToPos={() => setCurrentTab('pos')}
               />
             </Suspense>
