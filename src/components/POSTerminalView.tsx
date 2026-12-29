@@ -11,6 +11,9 @@ import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
+import CashMovementModal from './pos/CashMovementModal';
+import { parseTipAmount, tipBarberCandidates, tipMethodFromPayment, type CashMovement } from '../utils/cashMovements';
+import type { CashMovementInput } from '../hooks/useCashMovements';
 import { normalizeWhatsAppNumber } from '../utils/whatsappReceipt';
 import { buildCashShiftClose, buildCashShiftRow } from '../utils/syncEngine';
 
@@ -46,12 +49,15 @@ interface POSTerminalViewProps {
   isAuthReady: boolean;
   offlineQueue?: any[];
   isMobile?: boolean;
-  // Ringkasan shift dari App (modal awal + tunai shift ini, online & offline)
-  shiftSummary?: { id?: string; expectedCash: number };
+  // Ringkasan shift dari App (modal awal + tunai + tip tunai - kas keluar, online & offline)
+  shiftSummary?: { id?: string; expectedCash: number; startingCash?: number; cashSales?: number; tipCash?: number; expenses?: number };
   /** Buka halaman Riwayat (tab Transaksi). */
   onOpenHistory: () => void;
   // Kapster aktif untuk dipilih per item layanan
   barbers?: Barber[];
+  /** Tip kapster dan kas keluar shift aktif (server + antrean offline). */
+  cashMovements?: CashMovement[];
+  onAddCashMovement?: (input: CashMovementInput) => Promise<void>;
 }
 
 const MEANINGLESS_INPUTS = ['', '.', '-', 'test', 'xxx', 'asdf', '0', '00', 'n/a'];
@@ -78,6 +84,8 @@ export default function POSTerminalView({
   shiftSummary,
   barbers = [],
   onOpenHistory,
+  cashMovements = [],
+  onAddCashMovement,
 }: POSTerminalViewProps) {
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
@@ -161,6 +169,7 @@ export default function POSTerminalView({
   const [operatorNameInput, setOperatorNameInput] = useState('');
   const [actualCashInput, setActualCashInput] = useState('');
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
+  const [isCashMovementOpen, setIsCashMovementOpen] = useState(false);
 
   // Restore activeShift from IndexedDB
   useEffect(() => {
@@ -329,6 +338,11 @@ export default function POSTerminalView({
 
   // Payment State
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
+  // Tip kapster saat checkout (di luar total nota, disimpan ke cash_movements)
+  const [tipInput, setTipInput] = useState('');
+  const [tipBarberChoice, setTipBarberChoice] = useState<string | null>(null);
+  const [lastTip, setLastTip] = useState<{ amount: number; barberName: string | null } | null>(null);
+  const [tipWarning, setTipWarning] = useState<string | null>(null);
   const [offlineVerificationMode, setOfflineVerificationMode] = useState<OfflineVerificationMode>('sender');
   const [senderName, setSenderName] = useState('');
 
@@ -400,9 +414,26 @@ export default function POSTerminalView({
     ? shiftSummary.expectedCash
     : Number(activeShift?.starting_cash) || 0;
 
+  // Rincian kas seharusnya di modal tutup shift (hanya kalau ringkasan App milik shift ini)
+  const shiftBreakdown = activeShift && shiftSummary?.id === activeShift.id
+    ? {
+        startingCash: shiftSummary.startingCash ?? 0,
+        cashSales: shiftSummary.cashSales ?? 0,
+        tipCash: shiftSummary.tipCash ?? 0,
+        expenses: shiftSummary.expenses ?? 0,
+      }
+    : null;
+
   // Setiap layanan wajib punya kapster (G-03) agar komisi bisa dihitung.
   const linesWithoutBarber = countLinesWithoutBarber(cart);
-  const isCheckoutDisabled = cart.length === 0 || linesWithoutBarber > 0 || !isOfflineVerificationSatisfied || hasPendingClose || isCheckingOut;
+  // Tip: kapster otomatis kalau di keranjang hanya satu kapster, kalau lebih kasir memilih
+  const tipAmount = parseTipAmount(tipInput);
+  const tipBarberOptions = useMemo(() => tipBarberCandidates(cart.map((item) => item.barberId), barbers), [cart, barbers]);
+  const effectiveTipBarberId = tipBarberOptions.length === 1
+    ? tipBarberOptions[0].id
+    : tipBarberOptions.some((b) => b.id === tipBarberChoice) ? tipBarberChoice : null;
+  const isTipIncomplete = tipAmount > 0 && !effectiveTipBarberId;
+  const isCheckoutDisabled = cart.length === 0 || linesWithoutBarber > 0 || !isOfflineVerificationSatisfied || hasPendingClose || isCheckingOut || isTipIncomplete;
 
   // Cart operations — satu baris per (layanan, kapster)
   const addToCart = (treatment: Treatment) => {
@@ -612,6 +643,28 @@ export default function POSTerminalView({
       onRefreshQueues();
     }
 
+    // Tip disimpan setelah nota (merujuk transaction_id). Gagal simpan tip tidak membatalkan nota.
+    setTipWarning(null);
+    setLastTip(null);
+    if (tipAmount > 0 && effectiveTipBarberId) {
+      const tipBarberName = barbers.find((b) => b.id === effectiveTipBarberId)?.nama ?? null;
+      try {
+        if (!onAddCashMovement) throw new Error('Pencatatan tip tidak tersedia.');
+        await onAddCashMovement({
+          tipe: 'Tip',
+          amount: tipAmount,
+          metode: tipMethodFromPayment(paymentMethod),
+          barber_id: effectiveTipBarberId,
+          transaction_id: tx.id,
+        });
+        setLastTip({ amount: tipAmount, barberName: tipBarberName });
+      } catch (err) {
+        console.error('Gagal simpan tip checkout:', err);
+        const reason = err instanceof Error ? err.message : 'Gagal menyimpan.';
+        setTipWarning(`Tip belum tersimpan (${reason}). Beri tahu Owner supaya tip dicatat.`);
+      }
+    }
+
     onAddTransaction(grandTotal, updatedCusts, activeAppointmentId, {
       transactionId: tx.id,
       queueEntryId: activeQueueEntryId,
@@ -743,6 +796,10 @@ export default function POSTerminalView({
     setActiveAppointmentId(undefined);
     setActiveQueueEntryId(undefined);
     setLastTransactionId(null);
+    setTipInput('');
+    setTipBarberChoice(null);
+    setLastTip(null);
+    setTipWarning(null);
   };
 
   const handleVoided = () => {
@@ -903,6 +960,7 @@ export default function POSTerminalView({
           setSearchTerm={setSearchTerm}
           onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
           onOpenHistory={onOpenHistory}
+          onOpenCashMovements={() => setIsCashMovementOpen(true)}
         />
       </div>
 
@@ -940,6 +998,12 @@ export default function POSTerminalView({
             paymentMethod={paymentMethod}
             setPaymentMethod={setPaymentMethod}
             isOnline={isOnline}
+            tipInput={tipInput}
+            setTipInput={setTipInput}
+            tipAmount={tipAmount}
+            tipBarberOptions={tipBarberOptions}
+            tipBarberId={effectiveTipBarberId}
+            setTipBarberId={setTipBarberChoice}
           />
         </div>
       ) : (
@@ -995,6 +1059,12 @@ export default function POSTerminalView({
                   paymentMethod={paymentMethod}
                   setPaymentMethod={setPaymentMethod}
                   isOnline={isOnline}
+                  tipInput={tipInput}
+                  setTipInput={setTipInput}
+                  tipAmount={tipAmount}
+                  tipBarberOptions={tipBarberOptions}
+                  tipBarberId={effectiveTipBarberId}
+                  setTipBarberId={setTipBarberChoice}
                 />
               </div>
             </div>
@@ -1039,6 +1109,9 @@ export default function POSTerminalView({
         onVoided={handleVoided}
         transactionId={lastTransactionId}
         transactionAt={lastTransactionAt}
+        tipAmount={lastTip?.amount ?? 0}
+        tipBarberName={lastTip?.barberName ?? null}
+        tipWarning={tipWarning}
       />
 
 
@@ -1055,6 +1128,17 @@ export default function POSTerminalView({
         handleSaveCapture={handleSaveCapture}
       />
 
+      <CashMovementModal
+        isOpen={isCashMovementOpen}
+        onClose={() => setIsCashMovementOpen(false)}
+        hasActiveShift={!!activeShift?.id && !!onAddCashMovement}
+        movements={shiftSummary?.id === activeShift?.id ? cashMovements : []}
+        onSave={async (input) => {
+          if (!onAddCashMovement) return;
+          await onAddCashMovement(input);
+        }}
+      />
+
       {/* Close Shift Confirmation overlay */}
       {isCloseShiftModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -1067,6 +1151,15 @@ export default function POSTerminalView({
             <p className="text-xs text-zinc-500 font-semibold mb-5">
               Masukkan jumlah uang tunai fisik riil di dalam laci kasir saat ini untuk mengakhiri sesi.
             </p>
+
+            {shiftBreakdown && (
+              <dl className="text-xs space-y-1 mb-2 px-1" data-testid="close-shift-breakdown">
+                <div className="flex justify-between"><dt>Modal awal</dt><dd className="font-mono">Rp {shiftBreakdown.startingCash.toLocaleString('id-ID')}</dd></div>
+                <div className="flex justify-between"><dt>Penjualan tunai</dt><dd className="font-mono">+ Rp {shiftBreakdown.cashSales.toLocaleString('id-ID')}</dd></div>
+                {shiftBreakdown.tipCash > 0 && <div className="flex justify-between"><dt>Tip tunai</dt><dd className="font-mono">+ Rp {shiftBreakdown.tipCash.toLocaleString('id-ID')}</dd></div>}
+                {shiftBreakdown.expenses > 0 && <div className="flex justify-between"><dt>Kas keluar</dt><dd className="font-mono">− Rp {shiftBreakdown.expenses.toLocaleString('id-ID')}</dd></div>}
+              </dl>
+            )}
 
             <div className="flex justify-between items-center bg-tint border border-line rounded-xl px-4 py-3 mb-4">
               <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">Kas seharusnya</span>

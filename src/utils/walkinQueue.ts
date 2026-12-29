@@ -87,9 +87,31 @@ export function pickNextForBarber(
 // Booking (janji temu) di papan antrean
 // ---------------------------------------------------------------------------
 
-/** "14:00" + hari ini (Asia/Jakarta) -> "2026-12-28T14:00:00+07:00". */
-export function appointmentTsFromSlot(slot: string, now: Date = new Date()): string {
-  return `${jakartaYmd(now)}T${slot}:00+07:00`;
+/**
+ * "14:00" + tanggal booking (Asia/Jakarta) -> "2026-12-28T14:00:00+07:00".
+ * Tanpa `ymd`, tanggalnya hari ini.
+ */
+export function appointmentTsFromSlot(slot: string, now: Date = new Date(), ymd: string = jakartaYmd(now)): string {
+  return `${ymd}T${slot}:00+07:00`;
+}
+
+/** Tanggal booking (YYYY-MM-DD, Asia/Jakarta); null kalau appointment_ts kosong/tidak valid. */
+export function bookingDateKey(a: Appointment): string | null {
+  if (!a.appointment_ts) return null;
+  const ms = Date.parse(a.appointment_ts);
+  return Number.isNaN(ms) ? null : jakartaYmd(new Date(ms));
+}
+
+/** Label tanggal di halaman Booking: "Hari ini, 29 Des 2026", "Besok, ...", "Kemarin, ...", atau "Kam, 31 Des 2026". */
+export function bookingDateLabel(ymd: string, today: string): string {
+  const date = new Date(`${ymd}T12:00:00+07:00`);
+  const full = date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+  const diff = Math.round((Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (diff === 0) return `Hari ini, ${full}`;
+  if (diff === 1) return `Besok, ${full}`;
+  if (diff === -1) return `Kemarin, ${full}`;
+  const weekday = date.toLocaleDateString('id-ID', { weekday: 'short', timeZone: 'Asia/Jakarta' });
+  return `${weekday}, ${full}`;
 }
 
 function bookingStartMs(a: Appointment): number | null {

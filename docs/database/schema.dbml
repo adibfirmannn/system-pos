@@ -148,6 +148,36 @@ Table service_categories {
   '''
 }
 
+Table cash_movements {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'Id dari client (replay offline idempoten)']
+  shift_id uuid [not null, ref: > cash_shifts.id]
+  tipe "varchar(20)" [not null, note: 'Tip | Kas Keluar']
+  amount "numeric(12,2)" [not null]
+  metode "varchar(10)" [not null, default: 'Tunai', note: 'Tunai | QRIS | Transfer (non-tunai hanya untuk Tip)']
+  barber_id uuid [ref: > barbers.id, note: 'Wajib untuk Tip']
+  transaction_id uuid [ref: > transactions.id, note: 'Opsional, nota asal tip']
+  keterangan text [note: 'Wajib untuk Kas Keluar']
+  operator_name "varchar(100)"
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (shift_id, created_at) [name: 'idx_cash_movements_shift_id']
+    (barber_id, created_at) [name: 'idx_cash_movements_barber_id', note: 'WHERE barber_id IS NOT NULL']
+    transaction_id [unique, name: 'uq_cash_movements_tip_transaction', note: "WHERE tipe = 'Tip' AND transaction_id IS NOT NULL"]
+  }
+
+  Note: '''
+  Tip kapster dan kas keluar (petty cash) per shift; tidak masuk total nota.
+  Check constraints:
+  - chk_cash_movements_tipe: CHECK (tipe IN ('Tip','Kas Keluar'))
+  - chk_cash_movements_amount: CHECK (amount > 0)
+  - chk_cash_movements_metode: CHECK (metode IN ('Tunai','QRIS','Transfer'))
+  - chk_cash_movements_tip_barber: tipe <> 'Tip' OR barber_id IS NOT NULL
+  - chk_cash_movements_expense: Kas Keluar -> metode Tunai, tanpa barber_id, keterangan tidak kosong
+  RLS: baca & insert Owner dan Kasir; tidak ada update/delete
+  '''
+}
+
 Table stock_movements {
   id uuid [pk, default: `gen_random_uuid()`, note: 'Id dari client (replay offline idempoten)']
   service_id uuid [not null, ref: > services.id]

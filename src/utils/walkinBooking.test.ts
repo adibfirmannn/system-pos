@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { Appointment, Barber, WalkinQueueEntry } from '../types';
 import {
   appointmentTsFromSlot,
+  bookingDateKey,
+  bookingDateLabel,
   nextBookingForBarber,
   activeBookingForBarber,
   bookingBlocksWalkin,
@@ -34,6 +36,36 @@ describe('appointmentTsFromSlot', () => {
   it('memakai tanggal Jakarta dan offset +07:00', () => {
     // 23.30 UTC tanggal 27 = 06.30 WIB tanggal 28
     expect(appointmentTsFromSlot('14:00', new Date('2026-12-27T23:30:00Z'))).toBe('2026-12-28T14:00:00+07:00');
+  });
+
+  it('memakai tanggal booking yang dipilih', () => {
+    expect(appointmentTsFromSlot('10:00', NOW, '2026-12-30')).toBe('2026-12-30T10:00:00+07:00');
+  });
+});
+
+describe('bookingDateKey', () => {
+  it('tanggal Jakarta dari appointment_ts', () => {
+    // 20.00 UTC tanggal 28 = 03.00 WIB tanggal 29
+    expect(bookingDateKey(app({ appointment_ts: '2026-12-28T20:00:00Z' }))).toBe('2026-12-29');
+    expect(bookingDateKey(app({ appointment_ts: '2026-12-28T14:00:00+07:00' }))).toBe('2026-12-28');
+  });
+
+  it('null kalau appointment_ts kosong atau rusak', () => {
+    expect(bookingDateKey(app({ appointment_ts: undefined }))).toBeNull();
+    expect(bookingDateKey(app({ appointment_ts: 'bukan-tanggal' }))).toBeNull();
+  });
+});
+
+describe('bookingDateLabel', () => {
+  it('hari ini, besok, kemarin, dan tanggal lain', () => {
+    expect(bookingDateLabel('2026-12-29', '2026-12-29')).toBe('Hari ini, 29 Des 2026');
+    expect(bookingDateLabel('2026-12-30', '2026-12-29')).toBe('Besok, 30 Des 2026');
+    expect(bookingDateLabel('2026-12-28', '2026-12-29')).toBe('Kemarin, 28 Des 2026');
+    expect(bookingDateLabel('2026-12-31', '2026-12-29')).toBe('Kam, 31 Des 2026');
+  });
+
+  it('pindah tahun', () => {
+    expect(bookingDateLabel('2027-01-01', '2026-12-31')).toBe('Besok, 1 Jan 2027');
   });
 });
 

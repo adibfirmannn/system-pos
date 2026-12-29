@@ -302,6 +302,26 @@ export function buildStockMovementRow(p) {
   };
 }
 
+/**
+ * Baris cash_movements: tip kapster atau kas keluar (dipakai komponen, syncEngine, dan sw.js).
+ * Kas keluar selalu tunai dan tanpa kapster; tip selalu punya kapster.
+ */
+export function buildCashMovementRow(p) {
+  const isTip = p.tipe === 'Tip';
+  const keterangan = String(p.keterangan || '').trim();
+  return {
+    id: p.id,
+    shift_id: p.shift_id,
+    tipe: isTip ? 'Tip' : 'Kas Keluar',
+    amount: Math.round(Number(p.amount) || 0),
+    metode: isTip && (p.metode === 'QRIS' || p.metode === 'Transfer') ? p.metode : 'Tunai',
+    barber_id: isTip ? p.barber_id || null : null,
+    transaction_id: p.transaction_id || null,
+    keterangan: keterangan || null,
+    operator_name: p.operator_name || null
+  };
+}
+
 /** Baris service_categories (dipakai syncEngine, sw.js, dan jalur online). */
 export function buildCategoryRow(p) {
   return {
@@ -373,6 +393,10 @@ export function batchCoalesceMutations(rawMutations) {
     // Antrean walk-in yang ditutup merujuk transaction_id -> transaksi dulu
     if (a.type === 'CREATE_TRANSACTION' && b.type === 'UPDATE_QUEUE_ENTRY') return -1;
     if (b.type === 'CREATE_TRANSACTION' && a.type === 'UPDATE_QUEUE_ENTRY') return 1;
+
+    // Tip bisa merujuk transaction_id -> transaksi dulu
+    if (a.type === 'CREATE_TRANSACTION' && b.type === 'CREATE_CASH_MOVEMENT') return -1;
+    if (b.type === 'CREATE_TRANSACTION' && a.type === 'CREATE_CASH_MOVEMENT') return 1;
 
     // 2. Appointments before Transactions (due to transaction referencing appointment_id)
     if (a.type === 'CREATE_APPOINTMENT' && b.type === 'CREATE_TRANSACTION') return -1;
@@ -599,6 +623,7 @@ async function doFlushMutationQueue() {
       (mut.payload?.shift_id && quarantinedEntityIds.has(mut.payload.shift_id)) ||
       (mut.payload?.appointment_id && quarantinedEntityIds.has(mut.payload.appointment_id)) ||
       (mut.type === 'CLOSE_CASH_SHIFT' && quarantinedEntityIds.has(mut.payload.id)) ||
+      (mut.type === 'CREATE_CASH_MOVEMENT' && mut.payload?.transaction_id && quarantinedEntityIds.has(mut.payload.transaction_id)) ||
       (mut.type === 'CREATE_TRANSACTION' && mut.payload?.id && Array.isArray(mut.payload.cart) && 
         mut.payload.cart.some(item => quarantinedEntityIds.has(item.service_id)));
 
@@ -767,6 +792,20 @@ async function doFlushMutationQueue() {
           status: status,
           json: async () => error ? error : { message: 'Stock movement synced' },
           text: async () => JSON.stringify(error || { message: 'Stock movement synced' })
+        };
+      } else if (mut.type === 'CREATE_CASH_MOVEMENT') {
+        // Idempoten: id dari client, replay kedua diabaikan (tip/kas keluar tidak dobel)
+        const query = supabase
+          .from('cash_movements')
+          .upsert(buildCashMovementRow(mut.payload), { onConflict: 'id', ignoreDuplicates: true });
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { error, status } = await query;
+
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : { message: 'Cash movement synced' },
+          text: async () => JSON.stringify(error || { message: 'Cash movement synced' })
         };
       } else if (mut.type === 'CREATE_APPOINTMENT') {
         const payload = {

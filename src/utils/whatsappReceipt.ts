@@ -21,6 +21,9 @@ export interface WhatsAppReceiptInput {
   discountAmount: number;
   discountLabel?: string | null;
   grandTotal: number;
+  /** Tip kapster (di luar total nota), 0/kosong = tidak ditampilkan */
+  tipAmount?: number;
+  tipBarberName?: string | null;
   paymentLabel: string;
   footerNote?: string | null;
 }
@@ -61,6 +64,9 @@ export function buildWhatsAppReceiptText(r: WhatsAppReceiptInput): string {
       ? `Diskon${r.discountLabel ? ` (${r.discountLabel})` : ''}: -${rupiah(r.discountAmount)}`
       : null,
     `*Total: ${rupiah(r.grandTotal)}*`,
+    ...(r.tipAmount && r.tipAmount > 0
+      ? [`Tip${r.tipBarberName ? ` ${r.tipBarberName}` : ''}: ${rupiah(r.tipAmount)}`, `Dibayar: ${rupiah(r.grandTotal + r.tipAmount)}`]
+      : []),
     `Bayar: ${r.paymentLabel}`,
   ];
 

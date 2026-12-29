@@ -67,4 +67,15 @@ describe('buildWhatsAppUrl', () => {
       'https://wa.me/6281234567890?text=Total%3A%20Rp%2050.000%0A*OK*',
     );
   });
+
+  it('tip tampil terpisah dari total, plus jumlah dibayar', () => {
+    const text = buildWhatsAppReceiptText({
+      shopName: 'Black Barber', receiptNumber: 'AB12', date: '29/12/2026', time: '10:00',
+      lines: [{ name: 'Cukur', quantity: 1, price: 60000 }], subtotal: 60000, discountAmount: 0,
+      grandTotal: 60000, tipAmount: 10000, tipBarberName: 'Adib', paymentLabel: 'Tunai',
+    });
+    expect(text).toContain('*Total: Rp 60.000*');
+    expect(text).toContain('Tip Adib: Rp 10.000');
+    expect(text).toContain('Dibayar: Rp 70.000');
+  });
 });

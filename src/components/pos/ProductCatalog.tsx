@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Plus, ShoppingBag, Lock, History } from 'lucide-react';
+import { Search, Plus, ShoppingBag, Lock, History, Receipt } from 'lucide-react';
 import { Treatment, CartItem } from '../../types';
 
 interface ProductCatalogProps {
@@ -10,6 +10,8 @@ interface ProductCatalogProps {
   setSearchTerm: (term: string) => void;
   onOpenCloseShift: () => void;
   onOpenHistory: () => void;
+  /** Buka catatan tip kapster dan kas keluar shift aktif. */
+  onOpenCashMovements: () => void;
 }
 
 export default function ProductCatalog({
@@ -19,7 +21,8 @@ export default function ProductCatalog({
   searchTerm,
   setSearchTerm,
   onOpenCloseShift,
-  onOpenHistory
+  onOpenHistory,
+  onOpenCashMovements
 }: ProductCatalogProps) {
   // Group by category for cleaner browsing
   const categories = Array.from(new Set(filteredTreatments.map(t => t.kategori)));
@@ -45,13 +48,13 @@ export default function ProductCatalog({
           <div>
             <h2 className="text-sm font-extrabold text-primary flex items-center gap-2 relative">
               <ShoppingBag className="w-4 h-4 text-secondary" />
-              Katalog Layanan
+              Layanan &amp; Produk
               <span className="absolute text-[0.1px] opacity-1 text-transparent select-none pointer-events-none" style={{ fontSize: '0.1px', color: 'transparent' }}>Select Treatment Catalog</span>
             </h2>
-            <p className="text-[10px] text-gray-400 font-medium mt-0.5">Pilih layanan dari katalog offline Black Barber.</p>
+            <p className="text-[10px] text-gray-400 font-medium mt-0.5">Pilih layanan atau produk untuk dimasukkan ke keranjang.</p>
           </div>
 
-          <div className="flex items-center gap-2 whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           <button
             onClick={onOpenHistory}
             data-testid="pos-history-button"
@@ -59,6 +62,14 @@ export default function ProductCatalog({
           >
             <History className="w-3.5 h-3.5" />
             Riwayat
+          </button>
+          <button
+            onClick={onOpenCashMovements}
+            data-testid="pos-cash-movements-button"
+            className="bg-white text-primary border border-line hover:bg-tint font-bold px-4 min-h-12 rounded-full text-[10px] uppercase tracking-wider transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            Kas Keluar
           </button>
           <button
             onClick={onOpenCloseShift}

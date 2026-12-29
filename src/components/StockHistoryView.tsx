@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { History, WifiOff, CalendarDays, Search } from 'lucide-react';
+import { History, WifiOff, Search } from 'lucide-react';
 import type { Treatment } from '../types';
 import { MAX_RANGE_DAYS, jakartaDateKey, normalizeRange, rangeBounds, rangeDays, receiptNumber } from '../utils/transactionHistory';
+import DateRangeInput from './DateRangeInput';
 import { STOCK_REASON_LABEL, StockMovementRow, StockReason, formatStockChange, summarizeStockMovements } from '../utils/stockHistory';
 
 const ROW_LIMIT = 500;
@@ -134,26 +135,15 @@ export default function StockHistoryView({ treatments, isOnline, initialProductI
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="date"
-                  value={range.from}
+                <DateRangeInput
+                  from={range.from}
+                  to={range.to}
                   max={today}
-                  onChange={(e) => updateRange(e.target.value, range.to)}
-                  aria-label="Tanggal mulai"
-                  className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
+                  maxDays={MAX_RANGE_DAYS}
+                  onChange={updateRange}
+                  testId="stock-date-range"
                 />
-                <span className="text-xs font-bold text-zinc-500">s.d.</span>
-                <input
-                  type="date"
-                  value={range.to}
-                  max={today}
-                  onChange={(e) => updateRange(range.from, e.target.value)}
-                  aria-label="Tanggal akhir"
-                  className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
-                />
-                <span className="text-[11px] text-zinc-500 flex items-center gap-1">
-                  <CalendarDays className="w-3.5 h-3.5" /> Maks. {MAX_RANGE_DAYS} hari
-                </span>
+                <span className="text-[11px] text-zinc-500">Maks. {MAX_RANGE_DAYS} hari</span>
               </div>
             </div>
 

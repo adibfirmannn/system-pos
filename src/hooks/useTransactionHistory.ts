@@ -71,6 +71,10 @@ export function useTransactionHistory(filter: HistoryFilter, isOnline: boolean, 
   const serverQuery = useQuery({
     queryKey: ['pos-history', key],
     enabled: enabled && isOnline && ready,
+    // Selalu ambil ulang saat Riwayat dibuka. staleTime global 5 menit membuat nota
+    // yang baru checkout tidak muncul di filter yang sudah pernah dibuka (mis. "Hari ini").
+    // Cache tetap tampil dulu dan tetap dipakai saat offline.
+    staleTime: 0,
     queryFn: async (): Promise<ServerTransactionRow[]> => {
       const { supabase } = await import('../lib/supabaseClient');
       let query = supabase

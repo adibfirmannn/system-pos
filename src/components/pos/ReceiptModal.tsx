@@ -34,6 +34,11 @@ interface ReceiptModalProps {
   reprintStatus?: HistoryStatus;
   /** Nomor HP pelanggan untuk isian awal "Kirim Struk WA" (boleh kosong, kasir bisa mengetik). */
   customerPhone?: string | null;
+  /** Tip kapster saat checkout (di luar total nota). */
+  tipAmount?: number;
+  tipBarberName?: string | null;
+  /** Pesan kalau tip gagal disimpan (nota tetap tersimpan). */
+  tipWarning?: string | null;
 }
 
 export default function ReceiptModal({
@@ -58,6 +63,9 @@ export default function ReceiptModal({
   transactionAt,
   reprintStatus,
   customerPhone,
+  tipAmount = 0,
+  tipBarberName = null,
+  tipWarning = null,
 }: ReceiptModalProps) {
   // Hook harus dipanggil sebelum early return (aturan hooks React)
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
@@ -92,10 +100,13 @@ export default function ReceiptModal({
   const paymentLabel = PAYMENT_METHOD_LABEL[paymentMethod] || paymentMethod;
   
   // Calculate cash & change dynamically based on input, default to grandTotal if empty or non-cash
-  const cashPaidVal = customCashPaid ? parseFloat(customCashPaid) : grandTotal;
+  // Yang dibayar pelanggan = total nota + tip (tip tidak masuk omset)
+  const tip = !isReprint && tipAmount > 0 ? Math.round(tipAmount) : 0;
+  const amountDue = grandTotal + tip;
+  const cashPaidVal = customCashPaid ? parseFloat(customCashPaid) : amountDue;
   // Cetak ulang: uang diterima tidak disimpan, jadi tampilkan sebesar total tanpa kembalian
-  const cashPaid = paymentMethod === 'Cash' && !isReprint ? (isNaN(cashPaidVal) ? grandTotal : cashPaidVal) : grandTotal;
-  const changeAmount = Math.max(0, cashPaid - grandTotal);
+  const cashPaid = paymentMethod === 'Cash' && !isReprint ? (isNaN(cashPaidVal) ? amountDue : cashPaidVal) : amountDue;
+  const changeAmount = Math.max(0, cashPaid - amountDue);
 
   // Nota yang dibatalkan tidak dikirim ke pelanggan.
   const canSendWhatsApp = reprintStatus !== 'Voided';
@@ -124,6 +135,8 @@ export default function ReceiptModal({
       discountAmount,
       discountLabel: activeDiscount?.nama ?? null,
       grandTotal,
+      tipAmount: tip,
+      tipBarberName,
       paymentLabel,
       footerNote: SHOP_PROFILE.footerNote,
     });
@@ -155,6 +168,9 @@ export default function ReceiptModal({
               ? 'Transaksi tersimpan ke server. Cetak struk dengan tombol di bawah.'
               : 'Sedang offline: transaksi disimpan di tablet dan dikirim otomatis saat online.'}
           </p>
+          {tipWarning && (
+            <p role="alert" className="text-[11px] text-red-600 font-semibold mt-2">{tipWarning}</p>
+          )}
         </div>
         )}
 
@@ -323,6 +339,18 @@ export default function ReceiptModal({
                 <span>TOTAL</span>
                 <span>Rp {grandTotal.toLocaleString('id-ID')}</span>
               </div>
+              {tip > 0 && (
+                <>
+                  <div className="flex justify-between items-center text-zinc-700" data-testid="receipt-tip">
+                    <span>TIP{tipBarberName ? ` (${tipBarberName})` : ''}</span>
+                    <span className="font-medium text-zinc-900">Rp {tip.toLocaleString('id-ID')}</span>
+                  </div>
+                  <div className="flex justify-between items-center font-bold text-zinc-950">
+                    <span>DIBAYAR</span>
+                    <span>Rp {amountDue.toLocaleString('id-ID')}</span>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Payment Info details (strict alignment & spacing) */}
@@ -373,12 +401,12 @@ export default function ReceiptModal({
                   type="number"
                   value={customCashPaid}
                   onChange={(e) => setCustomCashPaid(e.target.value)}
-                  placeholder={grandTotal.toString()}
+                  placeholder={amountDue.toString()}
                   className="w-full text-xs py-2 pl-8 pr-3 rounded-xl border border-zinc-200 bg-white focus:outline-none focus:border-secondary text-zinc-900 font-bold shadow-[0_2px_6px_rgba(0,0,0,0.02)]"
                 />
               </div>
               <div className="flex gap-1.5 pt-0.5">
-                {[grandTotal, Math.ceil(grandTotal / 50000) * 50000, Math.ceil(grandTotal / 100000) * 100000].filter((val, i, self) => self.indexOf(val) === i).map((suggestedVal) => (
+                {[amountDue, Math.ceil(amountDue / 50000) * 50000, Math.ceil(amountDue / 100000) * 100000].filter((val, i, self) => self.indexOf(val) === i).map((suggestedVal) => (
                   <button
                     key={suggestedVal}
                     onClick={() => setCustomCashPaid(suggestedVal.toString())}

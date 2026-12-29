@@ -13,7 +13,7 @@ import {
   decryptData,
   sendTelemetry
 } from './utils/storageEngine';
-import { batchCoalesceMutations, isDuplicateConflict, isShiftCloseApplied, buildCashShiftRow, buildCashShiftClose, buildCustomerRow, buildCustomerUpdate, buildQueueEntryRow, buildQueueEntryUpdate, buildServiceRow, buildServiceUpdate, buildStockMovementRow, buildCategoryRow, buildCategoryUpdate } from './utils/syncEngine';
+import { batchCoalesceMutations, isDuplicateConflict, isShiftCloseApplied, buildCashShiftRow, buildCashShiftClose, buildCustomerRow, buildCustomerUpdate, buildQueueEntryRow, buildQueueEntryUpdate, buildServiceRow, buildServiceUpdate, buildStockMovementRow, buildCashMovementRow, buildCategoryRow, buildCategoryUpdate } from './utils/syncEngine';
 
 // Global SW Crash Telemetry — harus SETELAH import (ES module spec)
 // Menangkap semua unhandled promise rejection di dalam service worker context
@@ -361,6 +361,17 @@ async function backgroundSyncFlush() {
           const errBody = await response.text().catch(() => response.statusText);
           throw new Error(`Stock movement insert failed [${response.status}]: ${errBody}`);
         }
+      } else if (mut.type === 'CREATE_CASH_MOVEMENT') {
+        // Sama dengan syncEngine.js: id dari client, duplikat diabaikan.
+        // Tidak dilempar saat gagal: ditolak server (400/23503/42501) jatuh ke karantina di bawah.
+        response = await fetch(`${supabaseUrl}/rest/v1/cash_movements?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=ignore-duplicates,return=minimal'
+          },
+          body: JSON.stringify(buildCashMovementRow(mut.payload))
+        });
       } else if (mut.type === 'UPDATE_SERVICE') {
         response = await fetch(`${supabaseUrl}/rest/v1/services?id=eq.${encodeURIComponent(mut.payload.id)}`, {
           method: 'PATCH',

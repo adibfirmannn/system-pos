@@ -262,7 +262,7 @@ export default function UserManagementView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white rounded-2xl p-5 shadow-premium-sm border border-line">
         <div>
-          <h2 className="text-lg font-bold text-ink-soft tracking-tight">User Management &amp; Roles</h2>
+          <h2 className="text-lg font-bold text-ink-soft tracking-tight">Pengguna &amp; Akses</h2>
           <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Create staff accounts, allocate RBAC permissions, and manage terminal operators.</p>
         </div>
         <button 

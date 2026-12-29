@@ -43,6 +43,7 @@ import { usePWAInstall } from './hooks/usePWAInstall';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDashboardData } from './hooks/useDashboardData';
 import { useWalkinQueue } from './hooks/useWalkinQueue';
+import { useCashMovements } from './hooks/useCashMovements';
 import { appointmentTsFromSlot } from './utils/walkinQueue';
 import { mergeCustomerCache } from './utils/customerCache';
 import OwnerPinSettings from './components/OwnerPinSettings';
@@ -507,7 +508,9 @@ export default function App() {
   const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
-  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.recentTxs, offlineQueue), [activeShift, onlineSalesData.recentTxs, offlineQueue]);
+  // Tip kapster + kas keluar shift aktif (server + antrean offline), ikut menghitung kas seharusnya
+  const { movements: cashMovements, addMovement: addCashMovement } = useCashMovements(isOnline, activeShift, offlineQueue, () => { void loadQueueCounts(); });
+  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.recentTxs, offlineQueue, cashMovements), [activeShift, onlineSalesData.recentTxs, offlineQueue, cashMovements]);
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
   const safeModeViewModel = useMemo(() => ({
@@ -768,6 +771,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Baca data hanya setelah login. Sebelum login request berjalan sebagai anon:
+    // RLS mengembalikan daftar kosong tanpa error, cache lokal ikut dikosongkan,
+    // dan Owner melihat kapster/layanan kosong lalu membuat ulang (data dobel).
+    if (!isLoggedIn) return;
     let isMounted = true;
     if (isOnline) {
       Promise.all([fetchCustomers(), fetchAppointments(), fetchBarbers(), fetchDiscounts(), fetchServices()])
@@ -779,7 +786,7 @@ export default function App() {
         .catch((err) => console.error("Batch offline load failed", err));
     }
     return () => { isMounted = false; };
-  }, [isOnline]);
+  }, [isOnline, isLoggedIn]);
 
   // Sync Engine Trigger
   useEffect(() => {
@@ -1229,8 +1236,9 @@ export default function App() {
   };
 
   const handleAddAppointment = async (app: Appointment) => {
-    // Jam slot adalah jam WIB hari ini (dulu ditulis sebagai UTC -> bergeser 7 jam)
-    const appointmentTs = appointmentTsFromSlot(app.startTime);
+    // Jam slot adalah jam WIB pada tanggal yang dibuka di halaman Booking (dulu ditulis sebagai UTC -> bergeser 7 jam).
+    // Tanpa appointment_ts dari halaman Booking, tanggalnya hari ini.
+    const appointmentTs = app.appointment_ts || appointmentTsFromSlot(app.startTime);
     app = { ...app, appointment_ts: appointmentTs };
 
     const dbPayload = {
@@ -1463,14 +1471,14 @@ export default function App() {
   const getTabTitle = () => {
     switch(currentTab) {
       case 'dashboard': return 'Dashboard';
-      case 'pos': return 'POS Terminal';
-      case 'customers': return 'Customer Database';
-      case 'catalog': return 'Service Catalog';
-      case 'history': return 'Riwayat';
-      case 'appointments': return 'Board Jadwal - Appointments';
+      case 'pos': return 'Kasir';
+      case 'customers': return 'Pelanggan';
+      case 'catalog': return 'Layanan & Produk';
+      case 'history': return 'Riwayat Transaksi';
+      case 'appointments': return 'Booking';
       case 'queue': return 'Antrean Walk-in';
-      case 'users': return 'User Management';
-      case 'settings': return 'System Settings';
+      case 'users': return 'Pengguna & Akses';
+      case 'settings': return 'Pengaturan';
       default: return 'Black Barber';
     }
   };
@@ -1743,6 +1751,8 @@ export default function App() {
                 shiftSummary={shiftSummary}
                 barbers={barbers.filter(b => b.is_active)}
                 onOpenHistory={() => openHistory('transaksi')}
+                cashMovements={cashMovements}
+                onAddCashMovement={addCashMovement}
               />
             ) : (
               <div className="bg-white border border-line-strong rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
@@ -1808,6 +1818,7 @@ export default function App() {
                 barbers={barbers}
                 isOnline={isOnline}
                 activeShift={activeShift}
+                offlineQueue={offlineQueue}
                 onBackToPos={() => setCurrentTab('pos')}
               />
             </Suspense>
@@ -1891,7 +1902,7 @@ export default function App() {
               <div className="border-b border-outline-variant pb-4">
                 <h2 className="text-xl font-bold text-ink-soft font-display flex items-center gap-2">
                   <Sliders className="w-5 h-5 text-primary" />
-                  System Settings
+                  Pengaturan
                 </h2>
                 <p className="text-xs font-medium text-muted mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
               </div>

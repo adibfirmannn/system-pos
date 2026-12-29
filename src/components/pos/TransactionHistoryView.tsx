@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Search, History, ChevronLeft, Printer, WifiOff, ShoppingBag, CalendarDays } from 'lucide-react';
+import { Search, History, ChevronLeft, Printer, WifiOff, ShoppingBag } from 'lucide-react';
 import { Barber, Treatment } from '../../types';
 import { PAYMENT_METHOD_LABEL } from '../../config/shopProfile';
 import { useTransactionHistory } from '../../hooks/useTransactionHistory';
 import VoidWithPinForm from './VoidWithPinForm';
+import DateRangeInput from '../DateRangeInput';
 import {
   HistoryEntry,
   HistoryFilter,
@@ -211,28 +212,15 @@ export default function TransactionHistoryView({
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="date"
-                    value={range.from}
+                  <DateRangeInput
+                    from={range.from}
+                    to={range.to}
                     max={today}
-                    onChange={(e) => updateRange({ from: e.target.value, to: range.to })}
-                    aria-label="Tanggal mulai"
-                    data-testid="history-date-from"
-                    className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
+                    maxDays={MAX_RANGE_DAYS}
+                    onChange={(from, to) => updateRange({ from, to })}
+                    testId="history-date-range"
                   />
-                  <span className="text-xs font-bold text-zinc-500">s.d.</span>
-                  <input
-                    type="date"
-                    value={range.to}
-                    max={today}
-                    onChange={(e) => updateRange({ from: range.from, to: e.target.value })}
-                    aria-label="Tanggal akhir"
-                    data-testid="history-date-to"
-                    className="h-12 px-3 border border-line rounded-xl text-sm font-semibold text-ink-soft focus:outline-none focus:border-secondary"
-                  />
-                  <span className="text-[11px] text-zinc-500 flex items-center gap-1">
-                    <CalendarDays className="w-3.5 h-3.5" /> Maks. {MAX_RANGE_DAYS} hari
-                  </span>
+                  <span className="text-[11px] text-zinc-500">Maks. {MAX_RANGE_DAYS} hari</span>
                 </div>
               </div>
               {/* Ringkasan: ketuk kartu untuk menyaring status (kartu rata-rata hanya info) */}
